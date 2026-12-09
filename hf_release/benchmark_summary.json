@@ -1,0 +1,247 @@
+{
+  "footprint": {
+    "m4_flash_bytes": 5132,
+    "m16_flash_bytes": 5524,
+    "norm_flash_bytes": 384,
+    "mahal_flash_bytes": 576,
+    "total_flash_bytes": 11616,
+    "total_flash_kb": 11.34375,
+    "total_sram_bytes": 13440,
+    "total_sram_kb": 13.125,
+    "m4_params": 4660,
+    "m16_params": 4996
+  },
+  "scenarios": [
+    {
+      "scenario": "test_unseen_mixed_abrupt_ramp",
+      "mode": "Zero-Shot (Datasheet)",
+      "n_true_events": 5.0,
+      "n_pred_events": 3.0,
+      "tp_events": 3.0,
+      "fp_events": 0.0,
+      "event_precision": 1.0,
+      "event_recall": 0.6,
+      "event_f1": 0.7499999999999999,
+      "point_iou": 0.47799827437446074,
+      "vus_pr": 0.15233321661888752,
+      "rca_pct": 33.333333333333336,
+      "lead_s": 0.0
+    },
+    {
+      "scenario": "test_unseen_mixed_abrupt_ramp",
+      "mode": "1-Orbit Calibrated",
+      "n_true_events": 5.0,
+      "n_pred_events": 1.0,
+      "tp_events": 5.0,
+      "fp_events": 0.0,
+      "event_precision": 1.0,
+      "event_recall": 1.0,
+      "event_f1": 1.0,
+      "point_iou": 0.10410429744084983,
+      "vus_pr": 0.4338866186415036,
+      "rca_pct": 20.0,
+      "lead_s": 0.0,
+      "lead_detail": {
+        "n_events": 5,
+        "warn_detected": 0,
+        "mean_lead_time_s": 0.0,
+        "median_lead_time_s": 0.0,
+        "per_event_leads_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "test_slow_prognostic_ramps",
+      "mode": "Zero-Shot (Datasheet)",
+      "n_true_events": 5.0,
+      "n_pred_events": 3.0,
+      "tp_events": 0.0,
+      "fp_events": 3.0,
+      "event_precision": 0.0,
+      "event_recall": 0.0,
+      "event_f1": 0.0,
+      "point_iou": 0.0,
+      "vus_pr": 0.44427815099609075,
+      "rca_pct": 0.0,
+      "lead_s": 0.0
+    },
+    {
+      "scenario": "test_slow_prognostic_ramps",
+      "mode": "1-Orbit Calibrated",
+      "n_true_events": 5.0,
+      "n_pred_events": 13.0,
+      "tp_events": 4.0,
+      "fp_events": 9.0,
+      "event_precision": 0.3076923076923077,
+      "event_recall": 0.8,
+      "event_f1": 0.4444444444444444,
+      "point_iou": 0.1969575660528423,
+      "vus_pr": 0.41613567879574065,
+      "rca_pct": 100.0,
+      "lead_s": 139.0,
+      "lead_detail": {
+        "n_events": 5,
+        "warn_detected": 4,
+        "mean_lead_time_s": 139.0,
+        "median_lead_time_s": 20.0,
+        "per_event_leads_s": [
+          20.0,
+          317.0,
+          0.0,
+          0.0,
+          358.0
+        ]
+      }
+    },
+    {
+      "scenario": "test_unseen_flatsat_cairo",
+      "mode": "Zero-Shot (Datasheet)",
+      "n_true_events": 3.0,
+      "n_pred_events": 2.0,
+      "tp_events": 2.0,
+      "fp_events": 0.0,
+      "event_precision": 1.0,
+      "event_recall": 0.6666666666666666,
+      "event_f1": 0.8,
+      "point_iou": 0.5384615384615384,
+      "vus_pr": 0.8416450681826966,
+      "rca_pct": 100.0,
+      "lead_s": 0.0
+    },
+    {
+      "scenario": "test_unseen_flatsat_cairo",
+      "mode": "1-Orbit Calibrated",
+      "n_true_events": 3.0,
+      "n_pred_events": 1.0,
+      "tp_events": 3.0,
+      "fp_events": 0.0,
+      "event_precision": 1.0,
+      "event_recall": 1.0,
+      "event_f1": 1.0,
+      "point_iou": 0.10226600985221675,
+      "vus_pr": 0.5083626407931657,
+      "rca_pct": 66.66666666666667,
+      "lead_s": 0.0,
+      "lead_detail": {
+        "n_events": 3,
+        "warn_detected": 0,
+        "mean_lead_time_s": 0.0,
+        "median_lead_time_s": 0.0,
+        "per_event_leads_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "test_unseen_custom_yaml_bom",
+      "mode": "Zero-Shot (Datasheet)",
+      "n_true_events": 3.0,
+      "n_pred_events": 3.0,
+      "tp_events": 2.0,
+      "fp_events": 1.0,
+      "event_precision": 0.6666666666666666,
+      "event_recall": 0.6666666666666666,
+      "event_f1": 0.6666666666666666,
+      "point_iou": 0.24287484510532836,
+      "vus_pr": 0.3810508996034864,
+      "rca_pct": 0.0,
+      "lead_s": 0.0
+    },
+    {
+      "scenario": "test_unseen_custom_yaml_bom",
+      "mode": "1-Orbit Calibrated",
+      "n_true_events": 3.0,
+      "n_pred_events": 3.0,
+      "tp_events": 3.0,
+      "fp_events": 2.0,
+      "event_precision": 0.3333333333333333,
+      "event_recall": 1.0,
+      "event_f1": 0.5,
+      "point_iou": 0.11767304860088365,
+      "vus_pr": 0.3907057914944742,
+      "rca_pct": 66.66666666666667,
+      "lead_s": 0.0,
+      "lead_detail": {
+        "n_events": 3,
+        "warn_detected": 0,
+        "mean_lead_time_s": 0.0,
+        "median_lead_time_s": 0.0,
+        "per_event_leads_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "test_clean_fpr_audit",
+      "mode": "1-Orbit Calibrated",
+      "clean_fpr_pct": 0.16666666666666669,
+      "clean_fpr_zs_pct": 0.37962962962962965
+    }
+  ],
+  "ablation": {
+    "Rolling Z-Score (W=64)": {
+      "mean_event_f1": 0.0,
+      "mean_event_prec": 0.0,
+      "mean_event_rec": 0.0,
+      "mean_vus_pr": 0.21260795852521233,
+      "slow_ramp_lead_s": 0.0,
+      "clean_fpr_pct": 0.0,
+      "compound_1p5sigma_catch_pct": 0.0
+    },
+    "PCA + Mahalanobis": {
+      "mean_event_f1": 0.6261904761904762,
+      "mean_event_prec": 1.0,
+      "mean_event_rec": 0.4833333333333333,
+      "mean_vus_pr": 0.5699432357716723,
+      "slow_ramp_lead_s": 0.0,
+      "clean_fpr_pct": 31.222222222222225,
+      "compound_1p5sigma_catch_pct": 6.25
+    },
+    "OrbitFiLM-TCN (Max-Only)": {
+      "mean_event_f1": 0.5446428571428571,
+      "mean_event_prec": 0.5625,
+      "mean_event_rec": 0.5666666666666667,
+      "mean_vus_pr": 0.6265613447264778,
+      "slow_ramp_lead_s": 0.0,
+      "clean_fpr_pct": 0.2222222222222222,
+      "compound_1p5sigma_catch_pct": 18.75
+    },
+    "OrbitFiLM-TCN v2.1 (Full)": {
+      "mean_event_f1": 0.7361111111111112,
+      "mean_event_prec": 0.6602564102564102,
+      "mean_event_rec": 0.95,
+      "mean_vus_pr": 0.437272682431221,
+      "slow_ramp_lead_s": 139.0,
+      "clean_fpr_pct": 0.16666666666666669,
+      "compound_1p5sigma_catch_pct": 50.0
+    }
+  },
+  "q11_audit": {
+    "f1_delta": 0.0,
+    "clean_max_score_diff": 0.07996559143066406,
+    "clean_median_rel_diff_pct": 0.03504420444369316
+  },
+  "nasa_local_bundle": {
+    "available": true,
+    "keys": [
+      "X_test",
+      "y_test",
+      "test_types",
+      "expected_logits"
+    ],
+    "shape_X": [
+      3744,
+      16,
+      52
+    ]
+  }
+}

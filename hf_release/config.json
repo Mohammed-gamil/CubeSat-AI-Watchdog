@@ -1,0 +1,48 @@
+{
+  "model_name": "OrbitFiLM-TCN v2.1",
+  "architecture": "Strictly Causal Dilated TCN + In-Place Orbital FiLM + Heteroscedastic Beta-NLL + INT8 QAT",
+  "version": "2.1",
+  "subsystems": ["EPS", "ADCS", "THM", "OBC"],
+  "channels_per_subsystem": 8,
+  "total_channels": 32,
+  "sampling_rate_hz": 1.0,
+  "window_length_ticks": 32,
+  "orbital_context_dim": 10,
+  "horizons_ticks": [4, 16, 64],
+  "quantization": {
+    "weights": "INT8 symmetric per-tensor QAT",
+    "checkpoint_bytes": 51614,
+    "analytical_model_flash_kb": 11.34,
+    "analytical_state_sram_kb": 13.13
+  },
+  "prognostics_and_guards": {
+    "cusum_huber_clip_sigma": 6.0,
+    "mewma_lambda": 0.04,
+    "covariance_estimator": "Ledoit-Wolf Shrinkage Mahalanobis (L_s)",
+    "persistence": "Capped Leaky Persistence Counter (+1 fault up to persist+2, -1 nominal)",
+    "spectral_guard": "Compact 8-Lag DC-Removed PCA Top-4 Subspace Residual"
+  },
+  "stm32f103c8t6_hil_verified": {
+    "mcu": "STM32F103C8T6 (ARM Cortex-M3 @ 72 MHz, no FPU)",
+    "compiler_flags": "-Os -flto -nostartfiles",
+    "elf_flash_bytes": 23028,
+    "elf_flash_kb": 22.49,
+    "elf_sram_bytes": 16720,
+    "elf_sram_kb": 16.33,
+    "latency_avg_ms": 23.90,
+    "latency_min_ms": 22.72,
+    "latency_max_ms": 24.16,
+    "state_parity_pct": 99.83
+  },
+  "benchmarks_zero_pa": {
+    "cubesat_mean_event_f1": 0.736,
+    "cubesat_slow_ramp_lead_s": 139.0,
+    "cubesat_compound_1p5sigma_catch_pct": 50.0,
+    "cubesat_clean_fpr_pct": 0.17,
+    "nasa_smap_55ch_event_f1": 0.519,
+    "nasa_msl_27ch_event_f1": 0.549,
+    "esa_opssat_ad_segment_f1": 0.416,
+    "esa_opssat_ad_roc_auc": 0.701,
+    "intermittent_20s_burst_recall_pct": 100.0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "n": 18,
+  "events_mean": 8.055555555555555,
+  "events_median": 8.0,
+  "events_min": 7,
+  "events_max": 10,
+  "alarm_tick_pct_mean": 8.35236625514403,
+  "alarm_tick_pct_median": 4.898148148148148,
+  "alarm_tick_pct_min": 4.212962962962963,
+  "alarm_tick_pct_max": 19.925925925925924,
+  "all_state_crit": true
+}

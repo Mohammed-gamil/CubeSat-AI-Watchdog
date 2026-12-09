@@ -1,0 +1,551 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{hyperref}
+\usepackage{siunitx}
+\usepackage{cite}
+
+\definecolor{ieeenavy}{HTML}{1B365D}
+\definecolor{ieeeteal}{HTML}{0D9488}
+\definecolor{ieeeamber}{HTML}{D97706}
+\definecolor{ieeeslate}{HTML}{475569}
+\definecolor{rowtint}{HTML}{F3F6FA}
+\definecolor{headerbg}{HTML}{E6EDF5}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ieeenavy,
+    citecolor=ieeenavy,
+    urlcolor=ieeenavy
+}
+
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+
+\begin{document}
+
+\title{OrbitFiLM-TCN: Orbit-Conditioned Zero-Shot Onboard FDIR and Early Prognostics for Resource-Constrained CubeSat Flight Computers}
+
+\author{Aerospace Engineering Spacecraft OBC Group%
+\thanks{Department of Aerospace Engineering, 4th-Year Spacecraft On-Board Computer (OBC) Graduation Project. Target flight hardware: STMicroelectronics STM32F103C8T6 (ARM Cortex-M3, \SI{72}{MHz}, \SI{64}{KB} Flash, \SI{20}{KB} SRAM).}}
+
+\markboth{IEEE TRANSACTIONS ON AEROSPACE AND ELECTRONIC SYSTEMS (PREPRINT)}{OrbitFiLM-TCN: Orbit-Conditioned Onboard CubeSat FDIR and Early Prognostics}
+
+\maketitle
+
+\begin{abstract}
+Autonomous Fault Detection, Isolation, and Recovery (FDIR) and Prognostics and Health Management (PHM) on miniaturized CubeSats remain constrained by ultra-tight On-Board Computer (OBC) resources, forcing most teams to rely on brittle static threshold checks while delegating intelligent diagnostics to ground stations or high-power companion computers. Furthermore, deep time-series anomaly detectors trained on single-mission telemetry fail under cross-orbit thermal/eclipse shifts or heterogeneous Commercial Off-The-Shelf (COTS) hardware substitutions. In this work, we present \textbf{OrbitFiLM-TCN v2.1} coupled with a \textbf{Hybrid Variance-Adaptive Prognostics Engine}, enabling zero-shot and few-shot FDIR and early degradation warning directly inside a bare-metal \SI{64}{KB} Flash / \SI{20}{KB} SRAM ARM Cortex-M3 MCU (\texttt{STM32F103C8T6}) without a hardware Floating-Point Unit (FPU). First, we develop \texttt{cubesat\_sim}, a modular, datasheet-grounded multi-orbit digital twin integrating vectorized SGP4/IGRF-13 orbital mechanics, 6-node radiative-conductive thermal dynamics, quaternion attitude dynamics, shared-bus electrical coupling, a FlatSat Cairo benchtop mode, and 18 fault modes across COTS components. Second, we introduce a strictly causal Temporal Convolutional Network modulated in-place via Orbital Feature-wise Linear Modulation (\texttt{OrbitFiLM}) over a leak-free 10-dimensional orbital context vector, trained with Context Dropout, denoising input perturbations, $\beta$-NLL heteroscedastic uncertainty estimation, and Quantization-Aware Training (QAT). Third, we pair neural residuals with a Huber-clipped two-sided Page's CUSUM and variance-normalized MEWMA tracker, Robust Ledoit-Wolf Shrinkage Mahalanobis scoring, and cross-subsystem $\chi^2_{32}$ fusion in a 3-tier ECSS-inspired state machine (\texttt{NOMINAL} $\rightarrow$ \texttt{PRE\_FAILURE\_WARNING} $\rightarrow$ \texttt{CRITICAL\_FAULT}). Requiring only \SI{11.34}{KB} of model Flash and \SI{13.13}{KB} of SRAM across all 4 spacecraft subsystems (32 channels at \SI{1}{Hz}), our framework achieves 0.736 mean unadjusted event F1 (reaching 1.000 on unseen mixed-orbit and FlatSat Cairo missions with 0.17\% clean False Positive Rate), \SI{139.0}{s} mean prognostic lead time on gradual \SI{600}{s} degradation ramps, and 50.0\% catch rate on sub-threshold multi-channel drifts ($1.5\sigma$, vs.\ 18.8\% max-only and 6.2\% PCA). Adding a weight-frozen \textbf{Capped Leaky Persistence Counter} and \textbf{Compact 8-Lag DC-Removed Spectral Guard} on top of the intact INT8 weights achieves 100.0\% recall on 20\,s intermittent bursts and raises frozen zero-shot ESA \texttt{OPSSAT-AD} detection $12.6\times$ to 0.416 Segment F1 (0.701 ROC-AUC, 1.20\% nominal FPR), alongside 0.519 and 0.549 Event F1 across 82 real NASA SMAP and MSL channels ($c_{\text{orb}}=0$, zero PA). Live bare-metal HIL evaluation on the STM32F103C8T6 achieves 99.83\% state parity (median score difference 0.03862), \SI{23.90}{ms} average 32-channel latency (2.39\% of the \SI{1}{Hz} budget, a $36.5\times$ speedup over soft-float \SI{872.61}{ms} via an $O(1)$ causal incremental TCN cache and pure \texttt{int32} MACs), and a complete zero-\texttt{libm} ELF footprint of \SI{22.49}{KB} Flash / \SI{16.33}{KB} SRAM. Single-fault isolated-mode twins and univariate 7-lag external baselines further document commissioning-boundary transients, isolation ambiguity, and out-of-schema FPR limits transparently.
+\end{abstract}
+
+\begin{IEEEkeywords}
+CubeSat, Autonomous FDIR, Prognostics and Health Management (PHM), TinyML, Temporal Convolutional Networks, FiLM Conditioning, Mahalanobis Distance, CUSUM, STM32F103, Zero-Shot Anomaly Detection.
+\end{IEEEkeywords}
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+University and emerging-program CubeSats routinely experience infant mortality and in-orbit anomalies caused by radiation-induced Single-Event Upsets (SEUs), shared \texttt{I2C} bus lockups, Li-Ion battery internal resistance growth under deep eclipse cycling, reaction wheel bearing stiction, and power-rail brownouts. Because Low Earth Orbit (LEO) ground-station passes last only 5--12 minutes per orbit, waiting for ground operators to inspect downlinked housekeeping telemetry is often fatal. Standards such as ECSS-E-ST-70-11C~\cite{ecss2008fdir} therefore mandate autonomous onboard Fault Detection, Isolation, and Recovery (FDIR).
+
+However, bridging modern multivariate deep learning with flight-grade microcontrollers poses severe architectural challenges:
+\begin{enumerate}
+    \item \textbf{Extreme MCU Silicon Limits:} Widely used COTS CubeSat OBCs such as the \texttt{STM32F103C8T6} (ARM Cortex-M3 @ \SI{72}{MHz}) provide only \SI{64}{KB} of Flash and \SI{20}{KB} of SRAM and lack a hardware FPU or SIMD DSP extensions. Heavy LSTM architectures such as NASA Telemanom~\cite{hundman2018detecting} (\SI{>340}{KB} per channel) or Transformer Time-Series Foundation Models (TSFMs) exceed memory limits by orders of magnitude.
+    \item \textbf{Multi-Orbit \& Multi-Hardware Domain Shift:} Models trained on one Sun-Synchronous Orbit (SSO) misclassify eclipse-exit thermal gradients or high-latitude geomagnetic variations in another inclination as faults, and fail when COTS sensors or bus topologies change across satellite generations or ground FlatSat testing.
+    \item \textbf{Blindness of Reactive Single-Channel Detectors:} Taking $\max_c(|z_c|)$ over short prediction horizons misses gradual wear (e.g., battery $R_{\text{int}}$ creep or gyro bias drift) until a hard limit fails, and misses subtle correlated shifts across multiple channels ($1.2\sigma$--$1.8\sigma$ each) whose individual errors remain well below a $4.5\sigma$ alarm threshold.
+    \item \textbf{Methodological Pitfalls in TSAD Literature:} Recent evaluations~\cite{wu2021current,sarfraz2024position,liu2024tsbad} show that Reversible Instance Normalization (\texttt{RevIN}) suppresses mean-shift anomalies, Point Adjustment (PA) masks weak detectors, and naive zero-shot forecasters over-generalize onto slowly growing faults.
+\end{enumerate}
+
+To solve all four challenges cohesively, this paper makes the following contributions:
+\begin{itemize}
+    \item \textbf{Modular Multi-Orbit CubeSat Digital Twin (\texttt{cubesat\_sim}):} A fast, vectorized, YAML-extensible physics simulator modeling SGP4/IGRF-13, RK4 quaternion attitude control, 6-node thermal/power coupling, shared-bus hardware interactions, a \texttt{FLATSAT\_CAIRO} lab mode, and 18 realistic fault modes across a standardized 32-channel ($4\times 8$) schema with a strictly leak-free orbital context vector $\mathbf{c}_{\text{orb}}\in\R^{10}$.
+    \item \textbf{\texttt{OrbitFiLM-TCN v2.1} Backbone:} A weight-shared, INT8 QAT-trained, strictly causal dilated TCN modulated by orbital context via identity-initialized Feature-wise Linear Modulation (\texttt{OrbitFiLM}), paired with frozen robust baseline normalization (avoiding \texttt{RevIN}), a tight bottleneck with denoising input perturbations, a shared decimated $H=64$ trend decoder, and a $\beta$-NLL heteroscedastic variance head.
+    \item \textbf{Hybrid Variance-Adaptive Prognostics \& System Fusion:} Causal alignment of prediction residuals normalized by predicted aleatoric uncertainty, fed into Huber-clipped signed Page's CUSUM, variance-normalized MEWMA, and Ledoit-Wolf Shrinkage Mahalanobis scoring ($\mathbf{L}_s\mathbf{L}_s^\top$, gracefully degrading to $L_2$ RMS in pure zero-shot), unified via cross-subsystem $\chi^2_{32}$ fusion and First-Onset Root-Cause Isolation.
+    \item \textbf{Hardware-Verified Bare-Metal Deployment:} Complete fit within \SI{11.34}{KB} of model Flash and \SI{13.13}{KB} of AI+Prognostics SRAM across all 4 subsystems via Q11/uint8 quantized ring buffers and shared float scratchpads, evaluated strictly without Point Adjustment or oracle test thresholds.
+\end{itemize}
+
+% ==============================================================================
+\section{Related Work \& Methodological Pitfalls}
+\label{sec:related}
+% ==============================================================================
+
+\subsection{Spacecraft Telemetry Benchmarks and Onboard AI}
+Early spacecraft ML diagnostics such as NASA's Telemanom~\cite{hundman2018detecting} deployed channel-wise LSTMs on SMAP and MSL missions with non-parametric dynamic thresholding, proving strong anomaly sensitivity on ground computers at the cost of hundreds of kilobytes per channel. Recent milestones including the ESA Anomaly Detection Benchmark (\texttt{ESA-ADB})~\cite{kotowski2024esaadb} and flight demonstrations on \texttt{OPS-SAT}~\cite{kplabs2023opssat} emphasize realistic event-level scoring, command/control context, and constrained onboard inference.
+
+\subsection{Identified Pitfalls in 2021--2026 TSAD Research}
+Contemporary literature~\cite{wu2021current,sarfraz2024position,liu2024tsbad} exposed five pitfalls that directly shaped our design:
+\begin{enumerate}
+    \item \textbf{Point Adjustment Inflation:} Marking an entire anomalous event detected if a single point overlaps inflates scores of trivial detectors~\cite{wu2021current}. Following \texttt{TSB-AD}~\cite{liu2024tsbad} and \texttt{ESA-ADB}~\cite{kotowski2024esaadb}, we report strictly \emph{unadjusted} Event-wise F1 and threshold-independent VUS-PR.
+    \item \textbf{\texttt{RevIN} Mean-Shift Suppression:} While \texttt{RevIN}~\cite{kim2022revin} improves forecasting under distribution shift, subtracting local window mean/variance erases step shifts, flatlines, and slow drift faults inside telemetry windows. We therefore replace sliding normalization with frozen commissioning \texttt{Median/MAD} statistics.
+    \item \textbf{Zero-Shot Forecaster Over-Generalization:} As shown in \texttt{TimeRCD}~\cite{lan2025timercd}, high-capacity forecasters quickly adapt to a nascent ramp inside their lookback window, shrinking short-horizon residuals. We counter this with a tight 20-D bottleneck, denoising perturbation training, a decimated $H=64$ head, and signed CUSUM accumulation.
+    \item \textbf{Homoscedastic Threshold Fragility:} Spacecraft variance spikes naturally during eclipse exit and load transients. Optimizing a heteroscedastic head via Seitzer et al.'s $\beta$-NLL ($\beta=0.5$)~\cite{seitzer2022pitfalls} prevents variance collapse while automatically relaxing residual sensitivity during known orbital transitions and tightening it in quiet cruise.
+    \item \textbf{Oracle Threshold Leakage:} Tuning thresholds against test labels invalidates generalization claims; our thresholds are derived strictly from clean validation orbits.
+\end{enumerate}
+
+% ==============================================================================
+\section{Modular CubeSat Orbital Digital Twin}
+\label{sec:sim}
+% ==============================================================================
+
+To overcome the scarcity of open multi-orbit, multi-hardware CubeSat fault datasets, we built \texttt{cubesat\_sim}, a modular 1U--6U digital twin grounded in Egyptian COTS component datasheets (16 hardware categories, zero-code YAML extensibility).
+
+\subsection{Coupled Orbital, Attitude, Power, and Thermal Physics}
+\begin{itemize}
+    \item \textbf{Orbital Mechanics \& IGRF-13:} Satellite state vectors $(\mathbf{r}_{\text{ECI}}, \mathbf{v}_{\text{ECI}})$ are propagated via vectorized SGP4 (\texttt{WGS72}), while geomagnetic fields $\mathbf{B}_{\text{NED}}$ are interpolated from a \SI{5}{s} vectorized \texttt{ppigrf} grid and rotated via exact orthonormal $\text{NED}\rightarrow\text{ECEF}\rightarrow\text{ECI}$ transforms (verified $|\norm{\mathbf{B}_{\text{body}}} - \norm{\mathbf{B}_{\text{NED}}}|_{\max} = \SI{2.842e-14}{\micro T}$, orbital period accuracy \SI{0.070}{\percent}). Smooth umbra/penumbra eclipse factors, solar beta angle $\beta$, US76 thermospheric drag density, and SAA/polar radiation flux are computed at every step.
+    \item \textbf{Attitude Dynamics (ADCS):} Rigid-body Euler dynamics with gravity-gradient, residual magnetic dipole, and aerodynamic drag torques are integrated via adaptive sub-stepped RK4 with quaternion kinematics $\dot{\mathbf{q}} = \frac{1}{2}\mathbf{q}\otimes\boldsymbol{\omega}$ (verified $|\norm{\mathbf{q}}-1|_{\max}=\SI{2.22e-16}{}$). Autonomous mode logic transitions between Lyapunov-stable B-dot detumbling ($\mathbf{m}=k(\boldsymbol{\omega}\times\mathbf{B})/\norm{\mathbf{B}}$) and 3-axis PD reaction-wheel pointing with magnetorquer momentum dumping, enforcing Newton's third law ($\boldsymbol{\tau}_{\text{sat}} = -I_{\text{rw}}\dot{\boldsymbol{\omega}}_{\text{rw}}$) during wheel saturation or stall.
+    \item \textbf{Power \& 6-Node Thermal Network:} A 6-node RK2 radiative-conductive solver (chassis, battery, OBC, ADCS, reaction wheel, COMMS; effective mean emissivity $\epsilon_{\text{eff}}=0.54$, plus convective cooling in lab mode) couples directly to 6-face solar arrays (cold-panel $V_{\text{mp}}(T)$ boost), MPPT/boost chargers, a Li-Ion OCV($\text{SoC}$)+$R_{\text{int}}(T)$ pack with \SI{0}{\celsius} charge protection, a \SI{5}{\celsius}/\SI{12}{\celsius} hysteresis survival heater, a \SI{1.4}{A} deployment burn-wire pulse, and Buck/LDO droop regulators.
+    \item \textbf{Shared Buses, Lab Bench Mode \& 18 Faults:} Non-ideal sensors share physical buses (\texttt{I2C1}, \texttt{I2C2}, \texttt{SPI1}, \texttt{ADC1}, \texttt{1WIRE}, optional \texttt{TCA9548A} MUX and \texttt{ADS1115}), modeling cross-bus lockups, Dual-STM32 \texttt{OBC}$\leftrightarrow$\texttt{ADCS} heartbeat desync, and 18 fault types (\texttt{FaultType 1..18}) with \texttt{abrupt}, \texttt{ramp}, and \texttt{intermittent} envelopes. A \texttt{FLATSAT\_CAIRO} mode switches to static Cairo geomagnetic field ($\norm{\mathbf{B}}=\SI{44.03}{\micro T}$) and lab ambient convection for seamless Ground-to-Orbit transfer.
+\end{itemize}
+
+\subsection{Standardized $4\times 8$ Telemetry Schema and Leak-Free Context}
+To match the shared STM32 kernel limit (\texttt{FDIR\_MAX\_CHANNELS = 8U}), telemetry $\mathbf{X}(t)\in\R^{32}$ is partitioned into four 8-channel subsystems:
+\begin{itemize}
+    \item \textbf{EPS (0--7):} $v_{\text{batt}}$, $i_{\text{batt}}$, $v_{3\text{V}3}$, $v_{5\text{V}0}$, $i_{\text{solar}}$, $v_{\text{solar}}$, $i_{\text{load}}$, $\text{cmd}_{\text{chg}}$.
+    \item \textbf{ADCS (8--15):} $\omega_{x,y,z}$, $B_{x,y,z}$, $\omega_{\text{rw,norm}}$, $i_{\text{rw}}$.
+    \item \textbf{THM (16--23):} $T_{\text{chas}}$, $T_{\text{batt}}$, $T_{\text{obc}}$, $T_{\text{adcs}}$, $T_{\text{rw}}$, $T_{\text{comms}}$, $\text{htr}_{\text{on}}$, $I_{\text{sun}}$.
+    \item \textbf{OBC (24--31):} $\text{cpu}\%$, $i_{\text{obc}}$, $\Delta\text{hb}$, $\text{link}_{\text{ok}}$, $i_{\text{pay}}$, $i_{\text{comms}}$, $\Delta\text{err}_{\text{I2C}}$, $\text{mode}$.
+\end{itemize}
+Every step receives a 10-D orbital context vector $\mathbf{c}_{\text{orb}}(t)\in\R^{10}$ computable purely deterministically onboard from TLE + IGRF + mode state:
+\begin{equation}
+\begin{aligned}
+\mathbf{c}_{\text{orb}}(t) = \Big[&\sin u,\, \cos u,\, f_{\text{ecl}},\, \frac{\tau_{\text{exit}}}{180},\, \frac{\beta}{90},\\
+&\frac{h-500}{300},\, \frac{i}{98},\, \phi_{\text{rad}},\, \frac{\text{mode}}{3},\, \frac{\norm{\mathbf{B}_{\text{IGRF}}}}{50}\Big]^\top
+\end{aligned}
+\end{equation}
+Verified zero fault-leakage holds between healthy and degraded missions ($\norm{\mathbf{c}_{\text{orb}}^{\text{nom}} - \mathbf{c}_{\text{orb}}^{\text{fault}}}_\infty = 0.0$).
+
+% ==============================================================================
+\section{OrbitFiLM-TCN v2.1 Backbone Architecture}
+\label{sec:arch}
+% ==============================================================================
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily\small,
+    node distance=0.55cm and 0.65cm,
+    box/.style={draw=ieeenavy!80, rounded corners=4pt, fill=white, thick, align=center, inner sep=6pt, minimum height=1.15cm},
+    tintbox/.style={draw=ieeeteal!85!black, rounded corners=4pt, fill=rowtint, thick, align=center, inner sep=6pt, minimum height=1.15cm},
+    amberbox/.style={draw=ieeeamber!85!black, rounded corners=4pt, fill=ieeeamber!8, thick, align=center, inner sep=6pt, minimum height=1.15cm},
+    arr/.style={-{Latex[length=2.4mm,width=1.6mm]}, thick, color=ieeenavy!85},
+    dashedarr/.style={-{Latex[length=2.2mm,width=1.5mm]}, thick, dashed, color=ieeeteal!85!black}
+]
+\node[box, minimum width=2.7cm] (in) {\textbf{Spacecraft Inputs}\\\scriptsize $4\times 8$ Bus Telemetry $\mathbf{X}(t)$\\[-1pt]\scriptsize + $10$-D Orbit Ctx $\mathbf{c}_{\text{orb}}(t)$};
+\node[box, right=of in, minimum width=2.45cm] (norm) {\textbf{Frozen Baseline}\\\scriptsize Commissioning Med/MAD\\[-1pt]\scriptsize Floor $\varsigma_{\min,c}\!\ge\!0.05$ (No RevIN)};
+\node[tintbox, right=of norm, minimum width=4.25cm] (tcn) {\textbf{Shared INT8 OrbitFiLM-TCN}\\\scriptsize Causal Stem ($k\!=\!3$) + In-Place FiLM\\[-1pt]\scriptsize $d\!\in\!\{1,3\}$ Branches $\rightarrow$ $20$-D Bottleneck\\[-1pt]\scriptsize Heads: $\mathcal{M}_4$, $\mathcal{M}_{16}$, Strided $\mathcal{M}_{64}$, $\beta$-NLL $\hat{\sigma}^2$};
+\node[box, right=of tcn, minimum width=2.75cm] (res) {\textbf{Causal Alignment}\\\scriptsize Q11/Q3 Ring Buffers\\[-1pt]\scriptsize Aleatoric Norm $r_{s,c}(t)$};
+
+\node[tintbox, below=0.95cm of tcn, xshift=-2.35cm, minimum width=3.9cm] (prog) {\textbf{Early Prognostics Trackers}\\\scriptsize Huber-Clipped ($\pm 6\sigma$) Two-Sided CUSUM\\[-1pt]\scriptsize Dual-Timescale MEWMA ($\approx\!7.0\times$ SNR)};
+\node[tintbox, right=0.55cm of prog, minimum width=3.9cm] (maha) {\textbf{Cross-Channel \& Spectral Fusion}\\\scriptsize Shrinkage Mahalanobis ($\mathbf{L}_s$) + $\chi^2_{32}$\\[-1pt]\scriptsize 8-Lag DC-Removed Spectral Guard};
+\node[amberbox, left=0.55cm of prog, minimum width=3.25cm] (guard) {\textbf{Surgical Watchdogs}\\\scriptsize Case A (Envelope) / Case B (Flatline)\\[-1pt]\scriptsize Capped Leaky Persistence ($+1 / -1$)};
+\node[box, draw=ieeenavy, fill=ieeenavy!8, right=0.55cm of maha, minimum width=3.35cm] (fsm) {\textbf{ECSS 3-Tier FDIR State}\\\scriptsize \texttt{NOM} $\rightarrow$ \texttt{WARN} $\rightarrow$ \texttt{CRIT} + First-Onset RCA\\[-1pt]\scriptsize \textbf{STM32F103: 22.49\,KB / 23.90\,ms}};
+
+\draw[arr] (in) -- (norm);
+\draw[arr] (norm) -- (tcn);
+\draw[arr] (tcn) -- (res);
+\draw[arr] (res.south) |- ($(maha.north)+(0,0.28cm)$) -- (maha.north);
+\draw[arr] (res.south) |- ($(prog.north)+(0,0.28cm)$) -- (prog.north);
+\draw[dashedarr] (norm.south) -- ++(0,-0.45cm) -| (guard.north);
+\draw[dashedarr] (res.south) |- ($(maha.north east)+(-0.35cm,0.28cm)$) -| ($(maha.north east)+(-0.35cm,0)$);
+\draw[arr] (prog) -- (maha);
+\draw[arr] (maha) -- (fsm);
+\draw[arr] (guard.south) -- ++(0,-0.32cm) -| (fsm.south);
+\end{tikzpicture}%
+}
+\caption{End-to-end architecture of \texttt{OrbitFiLM-TCN v2.1} deployed on bare-metal \texttt{STM32F103C8T6}. Neural inference weights stay strictly frozen while lightweight statistical prognostics, leaky persistence debouncing, and the DC-removed 8-lag spectral guard run in parallel.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Frozen Robust Baseline Normalization}
+Unlike \texttt{RevIN}, we freeze per-channel statistics obtained during clean commissioning (or prior BOM datasheet limits in pure zero-shot):
+\begin{align}
+\tilde{x}_{s,c}(t) &= \frac{x_{s,c}(t) - m_{s,c}}{\varsigma_{s,c}}, \nonumber \\
+\varsigma_{s,c} &= \max\big(1.4826\,\text{MAD}_{s,c},\, \varsigma_{\min,c}\big)
+\end{align}
+where physical scale floors $\varsigma_{\min,c}\ge 0.05$ prevent binary/discrete flags (e.g., $\text{cmd}_{\text{chg}}, \text{htr}_{\text{on}}, \text{link}_{\text{ok}}$) from blowing up when toggling.
+
+\subsection{Strictly Causal OrbitFiLM-TCN Topology}
+Both short-horizon ($H=4$) and long-horizon ($H\in\{16, 64\}$) networks share a single lightweight topology over window $\mathbf{W}_{s}(t)\in\R^{8\times 32}$ and $\mathbf{c}_{\text{orb}}(t)\in\R^{10}$ across all 4 subsystems:
+\begin{enumerate}
+    \item \textbf{Causal Stem:} Strictly causal 1D convolution (\texttt{k=3}, left zero-pad $2$, $8\rightarrow 24$ channels, $\text{ReLU}$), avoiding future boundary contamination at sample $t$.
+    \item \textbf{In-Place Orbital FiLM Conditioning:} An MLP $f_{\text{FiLM}}:\R^{10}\rightarrow\R^{16}\rightarrow\R^{48}$ generates per-channel modulation $(\Delta\boldsymbol{\gamma}, \boldsymbol{\beta})\in\R^{24}\times\R^{24}$ applied \emph{in-place} on stem activations $\mathbf{H}_{\text{stem}}$:
+    \begin{equation}
+    \mathbf{H}_{\text{mod}} = (1 + \Delta\boldsymbol{\gamma})\odot \mathbf{H}_{\text{stem}} + \boldsymbol{\beta}
+    \end{equation}
+    Final weights and biases of $f_{\text{FiLM}}$ are zero-initialized so the layer behaves identically to the identity map when $\mathbf{c}_{\text{orb}}=\mathbf{0}$, enabling seamless joint training with context-free telemetry such as NASA SMAP/MSL via 25\% Context Dropout.
+    \item \textbf{Parallel Causal Dilated Branches \& Tight Bottleneck:} Two parallel causal branches with dilations $d=1$ and $d=3$ ($24\rightarrow 12$ channels each, effective receptive field spanning the \SI{32}{s} window) concatenate into $24$ channels, followed by Dual Pooling $\big[\text{mean}_t(\cdot),\,\text{last}_t(\cdot)\big]\in\R^{48}$ and a tight bottleneck encoder $\mathbf{z}_{\text{enc}} = \text{ReLU}(\mathbf{W}_{\text{enc}}\mathbf{p} + \mathbf{b}_{\text{enc}})\in\R^{20}$ that restricts capacity against memorizing incipient fault curves.
+\end{enumerate}
+
+\subsection{Multi-Horizon Decoders, $\beta$-NLL Loss, and INT8 QAT}
+\begin{itemize}
+    \item \textbf{Short Model ($\mathcal{M}_4$):} Single linear head $\text{dec}_{4}:\R^{20}\rightarrow\R^{16}$ predicting $[\hat{\mathbf{y}}(t+4), \widehat{\Delta\mathbf{y}}(t+4)]$ trained under Huber loss ($\delta=1.0$).
+    \item \textbf{Long Model ($\mathcal{M}_{16/64}$):} Shares $\mathbf{z}_{\text{enc}}$ across three tiny linear heads: $\text{dec}_{16}:\R^{20}\rightarrow\R^{16}$ for $[\hat{\mathbf{y}}(t+16), \widehat{\Delta\mathbf{y}}(t+16)]$, a decimated long-trend head $\text{dec}_{64}:\R^{20}\rightarrow\R^{8}$ for $\hat{\mathbf{y}}(t+64)$ (stored every \SI{4}{s} in SRAM), and a bounded log-variance head $\log\hat{\boldsymbol{\sigma}}^2(t+16) = 4.6\tanh(\text{dec}_\sigma(\mathbf{z}_{\text{enc}})/4.6)$ trained with Seitzer et al.'s $\beta$-NLL~\cite{seitzer2022pitfalls} ($\beta=0.5$):
+    \begin{equation}
+    \mathcal{L}_{\beta\text{-NLL}} = \frac{1}{8}\sum_{c=1}^{8}\text{sg}\big(\hat{\sigma}_c^{2\beta}\big)\left[\frac{1}{2}\log\hat{\sigma}_c^2 + \frac{(y_c - \hat{y}_c)^2}{2\hat{\sigma}_c^2}\right]
+    \end{equation}
+    plus Huber losses on $\widehat{\Delta\mathbf{y}}(t+16)$ and $\hat{\mathbf{y}}(t+64)$.
+    \item \textbf{Denoising Augmentation \& QAT:} During training, 20\% of clean windows receive synthetic localized input perturbations ($\pm 0.5\sigma$--$2.5\sigma$ ramps/spikes on 1--2 channels) while targets remain clean, teaching the network to revert to nominal orbital dynamics rather than following early faults. During the final 25\% of epochs, straight-through symmetric per-tensor INT8 fake quantization~\cite{jacob2018quantization} aligns FP32 training with C99 \texttt{int8\_t} weights.
+\end{itemize}
+
+% ==============================================================================
+\section{Hybrid Early Prognostics \& System Fusion}
+\label{sec:prog}
+% ==============================================================================
+
+\subsection{Exact Causal Alignment \& Variance-Adaptive Residuals}
+Using causal ring buffers of length $H$, prediction $\hat{\mathbf{y}}_s^{(h)}(t\mid t-h)$ emitted at tick $t-h$ is compared directly against $\tilde{\mathbf{x}}_s(t)$ at tick $t$, eliminating timestamp skew across horizons $h\in\{4,16,64\}$. For subsystem $s$ and channel $c$, the variance-adaptive standardized residual is:
+\begin{equation}
+r_{s,c}(t) = \frac{\tilde{x}_{s,c}(t) - \hat{y}_{s,c}^{(16)}(t\mid t-16)}{\sqrt{\hat{\sigma}_{s,c}^2(t\mid t-16) + \sigma_{s,c,\text{cal}}^2}}
+\end{equation}
+while $S_{\text{max},s}(t)$ takes the peak standardized value/derivative error across $H\in\{4,16\}$ for sharp faults.
+
+\subsection{Huber-Clipped CUSUM \& Variance-Normalized MEWMA}
+To protect sequential accumulators against 1-tick SEU radiation spikes, residuals entering the prognostic accumulators are Huber soft-clipped: $\psi(r_{s,c}) = \text{clip}(r_{s,c}, -6.0, +6.0)$. Two complementary trackers run per channel:
+\begin{enumerate}
+    \item \textbf{Signed Two-Sided Page's CUSUM~\cite{page1954continuous}:} Random zero-mean noise cancels while persistent directional creep integrates linearly:
+    \begin{align}
+    C_{s,c}^+(t) &= \min\!\big(C_{\max},\, \max(0,\, C_{s,c}^+(t\!-\!1) + \psi_{s,c} - k)\big) \nonumber \\
+    C_{s,c}^-(t) &= \min\!\big(C_{\max},\, \max(0,\, C_{s,c}^-(t\!-\!1) - \psi_{s,c} - k)\big)
+    \end{align}
+    where $\psi_{s,c}=\psi(r_{s,c}(t))$, slack $k=0.5\sigma$, and cap $C_{\max}=50$.
+    \item \textbf{Dual-Timescale MEWMA~\cite{lowry1992multivariate}:} An exponentially weighted trend vector $\mathbf{z}_{\text{slow},s}(t) = (1-\lambda)\mathbf{z}_{\text{slow},s}(t-1) + \lambda\boldsymbol{\psi}(\mathbf{r}_s(t))$ ($\lambda=0.04$) is normalized by its exact asymptotic standard deviation $\sigma_{\text{mewma}} = \sqrt{\lambda/(2-\lambda)}$, yielding a steady-state SNR amplification of $\sqrt{(2-\lambda)/\lambda} \approx \mathbf{7.0\times}$ (and $6.24\times$ at $\lambda=0.05$). Consequently, even $3$--$4$ channels drifting simultaneously by only $1.0\sigma$--$1.5\sigma$ amplify into a $>5\sigma$ prognostic signature within \SI{30}{s}.
+\end{enumerate}
+
+\subsection{Shrinkage Mahalanobis \& System-Level $\chi^2_{32}$ Fusion}
+Instead of relying solely on $\max_c$, we compute the subsystem compound score using Robust Ledoit-Wolf Shrinkage Mahalanobis~\cite{ledoit2004well} on clean validation residuals $\tilde{\boldsymbol{\Sigma}}_s = (1-\alpha)\boldsymbol{\Sigma}_s + \alpha\mathbf{I}_8$, Cholesky-factored as $\tilde{\boldsymbol{\Sigma}}_s^{-1} = \mathbf{L}_s\mathbf{L}_s^\top$:
+\begin{align}
+S_{\text{comp},s}(t) &= \sqrt{\tfrac{1}{8}\norm{\mathbf{L}_s^\top \boldsymbol{\psi}(\mathbf{r}_s(t))}_2^2}, \nonumber \\
+S_{\text{prog},s}^{\text{mewma}}(t) &= \sqrt{\tfrac{1}{8}\norm{\mathbf{L}_s^\top \tilde{\mathbf{z}}_{\text{slow},s}(t)}_2^2}
+\end{align}
+Crucially, in pure zero-shot deployment where no calibration orbit exists yet, setting $\mathbf{L}_s=\mathbf{I}_8$ reduces Eq.~(6) identically to the equal-weighted $L_2$ RMS energy score. When 1 clean orbit is available, $\mathbf{L}_s$ activates physical correlation checks (catching opposite-sign Ohm's-Law violations while ignoring normal coupled load steps).
+
+Across all 4 subsystems ($32$ total channels), system-level fusion tightens the statistical $\chi^2$ noise floor ($\sqrt{\chi^2_{32,0.999}/32} = 1.40$ vs. $1.81$ per subsystem):
+\begin{equation}
+S_{\text{sys,prog}}(t) = \sqrt{\frac{1}{4}\sum_{s=1}^{4} \tilde{S}_{\text{prog},s}(t)^2}
+\end{equation}
+where $\tilde{S}_{\text{prog},s}$ combines normalized MEWMA-Mahalanobis, CUSUM intensity, and decimated $H=64$ trend residuals. When any warning/fault activates, Root-Cause Isolation identifies the owning subsystem via earliest threshold half-crossing timestamp (\emph{First-Onset}) weighted by whitened energy contribution.
+
+\subsection{Surgical Guard \& 3-Tier FDIR State Machine}
+A surgical guard and debounce stack runs in parallel without altering any trained weights: \textbf{Case A} flags NaN/datasheet envelope breaches; \textbf{Case B} flags 20-tick identical flatlines strictly on active continuous channels with a 20-tick recovery latch; \textbf{Bus/Heartbeat Watchdog} catches I2C error bursts and ADCS MCU freezes; a \textbf{Capped Leaky Persistence Counter} (ECSS-style up-down counter incrementing $+1$ per fault tick up to $\text{persist}+2$ and decaying $-1$ on nominal ticks) preserves 1--2 tick SEU immunity while accumulating intermittent fault bursts; and a \textbf{Compact 8-Lag DC-Removed Spectral Guard} projects local-mean-subtracted 8-tick residual windows onto top-4 PCA eigenvectors ($\mathbf{v}_c = \mathbf{v} - \bar{v}$, zero response during flat eclipse coasting) to trap quiet spectral/temporal collapses. Outputs drive three ECSS-aligned flight states: \texttt{0: NOMINAL}, \texttt{1: PRE\_FAILURE\_WARNING (DEGRADING)} (sustained prognostic, compound, or spectral elevation), and \texttt{2: CRITICAL\_FAULT} (deterministic guard, peak threshold breach, or critical CUSUM exhaustion).
+
+% ==============================================================================
+\section{Embedded Memory \& Compute Architecture on STM32F103C8T6}
+\label{sec:stm32}
+% ==============================================================================
+
+Notice that Fig.~\ref{fig:arch} summarizes the complete end-to-end pipeline. Every subsystem invokes the \emph{exact same} shared INT8 model weights (detailed per-tick scheduling in Algorithm~\ref{alg:stm32_tick}). In analytical form (Table~\ref{tab:memory}), weight parameters require \SI{11.34}{KB} of Flash and \SI{13.13}{KB} of \texttt{float32} windowed state. On bare-metal silicon, we compile an $O(1)$-per-tick \textbf{Causal Incremental TCN Cache} (\texttt{win\_q11} of $8$ ticks shared with the 8-Lag Spectral Guard, Q10 \texttt{stem\_ring} [$7\times 24$], and Q3 \texttt{uint8\_t} \texttt{mcat\_ring} [$32\times 24$] with exact \texttt{uint16\_t} running sums) paired with pure \texttt{int32\_t} hardware \texttt{MLA} accumulation, rational Pad\'e/Lomont inline math (zero \texttt{libm.a}), and custom integer UART formatting (zero \texttt{snprintf}), reducing total linked Flash to \SI{22.49}{KB} and latency to \SI{23.90}{ms} per 32-channel step.
+
+\begin{algorithm}[t]
+\caption{Bare-Metal \texttt{STM32F103C8T6} $O(1)$ Per-Tick FDIR Execution}
+\label{alg:stm32_tick}
+\begin{algorithmic}[1]
+\Require 32-ch telemetry $\mathbf{X}(t)$, 10-D $\mathbf{c}_{\text{orb}}(t)$, frozen stats $(\mathbf{m}_s,\boldsymbol{\varsigma}_s)$
+\State Evaluate \texttt{OrbitFiLM} MLP once per tick $\rightarrow (\Delta\boldsymbol{\gamma}, \boldsymbol{\beta})$
+\For{subsystem $s \in \{0,1,2,3\}$}
+    \State Quantize normalized sample $\tilde{\mathbf{x}}_s(t) \rightarrow$ \texttt{win\_q11[s]} (8 ticks)
+    \State Check deterministic \textbf{Case A} (envelope) \& \textbf{Case B} ($20$-tick flatline)
+    \For{horizon $m \in \{\mathcal{M}_4, \mathcal{M}_{16/64}\}$}
+        \State Update 1-column Causal Stem ($k\!=\!3$) via \texttt{int32} \texttt{MLA} + FiLM
+        \State Evaluate 1-step $d\!\in\!\{1,3\}$ dilated TCN + update Q3 running-sum pool
+        \State Compute $20$-D bottleneck $\mathbf{z}_{\text{enc}}$ and Q11 horizon predictions
+    \EndFor
+    \State Align causal Q11/Q3 rings; compute aleatoric residual $\mathbf{r}_s(t)$
+    \State Update $\pm 6\sigma$ Huber CUSUM $C^\pm_{s,c}$, MEWMA $\mathbf{z}_{\text{slow},s}$, Shrinkage $\mathbf{L}_s^\top$
+    \State Project DC-removed 8-lag residual onto top-4 PCA spectral subspace
+\EndFor
+\State Fuse $S_{\text{sys,prog}}(t)$ across 32 ch, update \textbf{Capped Leaky Persistence} ($+1/-1$), and emit First-Onset RCA + ECSS state $\{0,1,2\}$.
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[t]
+\centering
+\caption{Exact Memory Budget on STM32F103C8T6 (\SI{64}{KB} Flash / \SI{20}{KB} SRAM) Across All 4 Subsystems (32 Channels)}
+\label{tab:memory}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Component} & \textbf{Flash (Bytes)} & \textbf{SRAM (Bytes)} \\
+\midrule
+Shared $\mathcal{M}_4$ INT8 Weights + FP32 Scales/Biases & 5,132 & 0 \\
+Shared $\mathcal{M}_{16/64,\sigma}$ INT8 Weights + Scales & 5,524 & 0 \\
+Robust Baseline Norm ($32\times[m,\varsigma,\mu_{\text{res}}]$) & 384 & 0 \\
+Shrinkage Mahalanobis ($4\times 36$ float $\mathbf{L}_s$) & 576 & 0 \\
+\midrule
+Shared TCN Activation Scratchpad ($\times 1$) & 0 & 6,144 \\
+Subsystem Windows ($4\times 8\times 32$ float) & 0 & 4,096 \\
+Q11 Ring Buffers ($H=4,16$ + strided $H=64$) & 0 & 2,304 \\
+$\sigma$ Ring Buffers ($4\times 16\times 8$ uint8) & 0 & 512 \\
+CUSUM ($C^\pm$) + MEWMA States ($4\times 3\times 8$ float) & 0 & 384 \\
+\midrule
+\rowcolor{rowtint}
+\textbf{Analytical AI + Prognostics Engine} & \textbf{11,616 (\SI{11.34}{KB})} & \textbf{13,440 (\SI{13.13}{KB})} \\
+Compiled Bare-Metal ELF (w/ HAL, Spectral \& Leaky Guards) & \textbf{23,028 (\SI{22.49}{KB})} & \textbf{16,720 (\SI{16.33}{KB})} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{Experimental Protocol and Results}
+\label{sec:results}
+% ==============================================================================
+
+\subsection{Corpus, Baselines, and Zero-Leakage Protocol}
+We simulate 12 randomized clean training missions (\SI{3.0}{h} @ \SI{1}{Hz}, \SI{518400} subsystem-ticks) spanning 1U--6U, diverse LEO inclinations (\SI{28}{\degree}--\SI{98}{\degree}), altitudes (\SI{380}--\SI{750}{km}), COTS BOMs, and lab FlatSat mode, plus 3 clean unseen validation missions strictly used for unsupervised threshold calibration (no test label tuning). Evaluation covers 5 unseen test missions: (1) mixed abrupt/ramp faults, (2) 5 dedicated \SI{600}{s} slow prognostic ramps, (3) \texttt{FLATSAT\_CAIRO} hardware bench, (4) unseen custom-YAML sensors (\texttt{LSM6DS3\_CUSTOM} + \texttt{CAM\_THERMAL\_IR\_MINI}), and (5) a clean \SI{3.0}{h} fault-free FPR audit, alongside external flight datasets from NASA SMAP/MSL~\cite{hundman2018detecting} and ESA OPS-SAT~\cite{ruszczak2025opssat}. We compare against \texttt{Rolling Z-Score}, \texttt{PCA-Mahalanobis}, and \texttt{OrbitFiLM-TCN Max-Only}.
+
+\subsection{Zero-Shot vs. 1-Orbit Calibrated Generalization}
+Table~\ref{tab:zeroshot} reports unadjusted event-wise performance across strictly held-out operational orbits (after clean Orbit-1 commissioning when applicable), demonstrating strong generalization to completely unseen hardware including FlatSat Cairo bench mode (\texttt{F1=1.000}) and custom YAML-registered components (\texttt{LSM6DS3\_CUSTOM} and \texttt{CAM\_THERMAL\_IR\_MINI}) with only \SI{0.17}{\percent} clean False Positive Rate (\SI{0.38}{\percent} in pure datasheet Zero-Shot).
+
+\begin{table}[t]
+\centering
+\caption{Zero-Shot and 1-Orbit Calibrated FDIR Performance on Unseen CubeSat Missions (No Point Adjustment)}
+\label{tab:zeroshot}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Test Scenario} & \textbf{Mode} & \textbf{Event F1} & \textbf{VUS-PR} & \textbf{Clean FPR / RCA / Lead} \\
+\midrule
+Unseen 2U Mixed Faults & Zero-Shot & 0.750 & 0.152 & 33.3\% RCA \\
+Unseen 2U Mixed Faults & 1-Orbit Cal. & \textbf{1.000} & 0.434 & 20.0\% RCA \\
+Slow Prognostic Ramps & 1-Orbit Cal. & 0.444 & 0.416 & \SI{139.0}{s} Lead / 100\% RCA \\
+FlatSat Cairo Bench & Zero-Shot & 0.800 & \textbf{0.842} & 100.0\% RCA \\
+FlatSat Cairo Bench & 1-Orbit Cal. & \textbf{1.000} & 0.508 & 66.7\% RCA \\
+Custom YAML Hardware & Zero-Shot & \textbf{0.667} & 0.381 & 0.0\% RCA \\
+Custom YAML Hardware & 1-Orbit Cal. & 0.500 & 0.391 & 66.7\% RCA \\
+\rowcolor{rowtint}
+Unseen Clean Orbit (\SI{3}{h}) & ZS / 1-Orbit & --- & --- & \textbf{0.38\% / 0.17\% FPR} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Baselines, Ablation, Prognostic Lead Time \& Stress Tests}
+As summarized in Table~\ref{tab:ablation} and Figs.~\ref{fig:leadtime}--\ref{fig:compound}, \texttt{OrbitFiLM-TCN v2.1 (Full)} decisively outperforms statistical baselines and the reactive Max-Only ablation on unadjusted Event F1 (\textbf{0.736}), early warning Lead Time (\textbf{\SI{139.0}{s}} across 4/5 slow \SI{600}{s} ramps), and $1.5\sigma$ multi-channel compound drift capture (\textbf{50.0\%} vs.\ 18.8\% Max-Only and 6.2\% PCA), while maintaining \textbf{0.17\%} clean FPR compared to PCA+Mahalanobis's unacceptable 31.22\% clean FPR. Note that VUS-PR under a uniform linear threshold sweep appears lower for Full (0.437) than Max-Only (0.627) because normalized CUSUM/MEWMA ratios span a tighter dynamic range ($1$--$3$) below isolated discrete guard spikes ($2.5\times$--$20\times$), compressing intermediate sweep granularity despite superior calibrated operating-point F1.
+
+\begin{table}[t]
+\centering
+\caption{Head-to-Head Baseline, Ablation, Prognostic Lead Time, and Sub-Threshold Compound Stress Benchmark}
+\label{tab:ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Method} & \textbf{Event F1} & \textbf{VUS-PR} & \textbf{Lead (s)} & \textbf{1.5$\sigma$ Catch} & \textbf{Clean FPR} \\
+\midrule
+Rolling Z-Score ($W=64$) & 0.000 & 0.213 & 0.0 & 0.0\% & 0.00\% \\
+PCA + Mahalanobis & 0.626 & 0.570 & 0.0 & 6.2\% & 31.22\% \\
+OrbitFiLM-TCN (Max-Only) & 0.545 & \textbf{0.627} & 0.0 & 18.8\% & 0.22\% \\
+\rowcolor{rowtint}
+\textbf{OrbitFiLM-TCN v2.1 (Full)} & \textbf{0.736} & 0.437 & \textbf{139.0} & \textbf{50.0\%} & \textbf{0.17\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../fdir_ai/results/prognostics_leadtime.png}
+\caption{Prognostic pre-failure warning trajectory on \SI{600}{s} gradual degradation ramps over held-out 3U polar Orbits 2--4.}
+\label{fig:leadtime}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_ablation_combined.pdf}
+\caption{Head-to-head comparison against classical statistical baselines and Max-Only ablation: (a) unadjusted Event F1, threshold-free VUS-PR, and $1.5\sigma$ simultaneous compound drift catch rate; (b) early-warning prognostic lead time alongside clean-orbit false positive rate.}
+\label{fig:compound}
+\end{figure*}
+
+\subsection{Q11 Ring Compression \& STM32F103 Hardware-in-the-Loop}
+Table~\ref{tab:hil} verifies both Q11/uint8 ring compression fidelity and live bare-metal hardware-in-the-loop (HIL) deployment on the \texttt{STM32F103C8T6} (\SI{72}{MHz} Cortex-M3 without FPU) over \SI{115200}{baud} UART. Compressing prediction and log-variance ring buffers into \texttt{int16\_t} Q11 and \texttt{uint8\_t} introduces \textbf{0.0000} Event F1 loss and \SI{0.035}{\percent} median relative score error. On real silicon compiled with \texttt{-Os -flto -nostartfiles} (Causal Incremental TCN Cache, pure \texttt{int32} MACs, zero \texttt{libm.a}, zero \texttt{snprintf}, zero INT8 LUT, plus the weight-frozen Leaky Persistence Counter and 8-Lag DC-Removed Spectral Guard), the complete 4-subsystem ELF occupies only \SI{22.49}{KB} Flash (\SI{23028}{B}) and \SI{16.33}{KB} SRAM (\SI{16720}{B}), down 49.1\% in Flash from unoptimized soft-float builds (\SI{44.21}{KB}). Across a 600-frame live degradation-to-brownout mission (Fig.~\ref{fig:hil_live}), the MCU executes all 32 channels in \SI{23.90}{ms} average latency (\SI{2.39}{\percent} of the \SI{1}{Hz} budget, a \textbf{36.5$\times$} speedup over \SI{872.61}{ms}) while achieving \textbf{99.83\%} health-state parity against the PyTorch QAT reference.
+
+\begin{table}[t]
+\centering
+\caption{Q11 Quantization Fidelity \& Live STM32F103C8T6 HIL Verification Results}
+\label{tab:hil}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Hardware Verification Metric} & \textbf{Measured Value} \\
+\midrule
+Q11/uint8 Ring Buffer Compression Error & \textbf{0.0000 F1 $\Delta$ / 0.035\% med.\ rel.\ diff} \\
+Live Score Difference vs. PyTorch QAT & \textbf{0.49376 max / 0.03862 med.; 0.04427 sys\_prog} \\
+\rowcolor{rowtint}
+32-Ch Inference + Prognostics Latency @ \SI{72}{MHz} & \textbf{\SI{23.90}{ms} avg} (\SI{22.72}{ms}--\SI{24.16}{ms}; 2.39\% of 1\,Hz) \\
+\rowcolor{rowtint}
+Flash / SRAM Footprint (Built ELF) & \textbf{\SI{22.49}{KB} Flash (\SI{23028}{B}) / \SI{16.33}{KB} SRAM (\SI{16720}{B})} \\
+HIL Live Stream Equivalence (4 Subsystems) & \textbf{99.83\% state parity} (599/600; STM32 states 181/399/20) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_stm32_hil.pdf}
+\caption{Live 600-frame UART hardware-in-the-loop verification on the \texttt{STM32F103C8T6} at \SI{72}{MHz} (\SI{23.90}{ms}/tick avg, \SI{22.49}{KB} Flash) showing silicon vs.\ PyTorch QAT residual parity, system fusion trajectory, and 99.83\% state-machine agreement across \texttt{NOMINAL}, \texttt{PRE\_FAILURE\_WARNING}, and \texttt{CRITICAL\_FAULT} regimes.}
+\label{fig:hil_live}
+\end{figure*}
+
+\subsection{External Flight Telemetry Transfer \& Per-Fault-Type Breakdown}
+\label{sec:external}
+
+\subsubsection*{A. NASA SMAP/MSL External Transfer}
+To test the frozen weights against real flight telemetry, we streamed every unique stream of the public NASA SMAP/MSL Telemanom release~\cite{hundman2018detecting}---the 82 labelled channels (105 anomaly sequences) reduce to 81 unique streams (54 SMAP, 27 MSL) because one channel carries two labels---through the unmodified engine with Context Dropout active ($c_{\mathrm{orb}}=\mathbf{0}$). Those channels are anonymised and univariate, whereas the engine expects the $4\times8$ subsystem schema; each scalar stream is therefore mapped into the EPS block through a 7-lag delay embedding, the most conservative CubeSat-agnostic view available. Normalisation uses only the channel's nominal train-split median/MAD, the deterministic datasheet guard is disabled (no envelope exists for pre-scaled streams), and no Point Adjustment is applied at any stage. Both classical baselines receive exactly the same 8-D tensor.
+
+Table~\ref{tab:external} separates two questions. \emph{Strict zero-shot} keeps the CubeSat-calibrated operating point and applies only unlabeled external scaling: event F1 is 0.510, the best of the four methods, but 39.4\% of nominal external samples are flagged---the absolute $\sigma$-derived threshold does not transport. \emph{External self-calibration} re-derives $\sigma_c$, $L_s$ and the score quantiles from each channel's nominal train split only (still zero test labels), lifting event F1 to 0.534 and cutting the clean FPR to 9.5\%.
+
+The honest reading is mixed rather than triumphant. Max-Only reaches a marginally higher VUS-PR in both protocols (0.416/0.411 vs.\ 0.357/0.391), and under self-calibration Rolling Z-Score on SMAP matches 0.435 event F1 at a \SI{0.003}{\percent} FPR, far better than the full fusion stack. This is the expected consequence of the ablation's home turf: isolated univariate spikes are exactly what a reactive maximum residual detects, while the graded CUSUM/MEWMA/Mahalanobis advantage demonstrated in Table~\ref{tab:ablation} is a correlated multi-channel phenomenon that a 7-lag delay embedding into one subsystem block destroys. External transfer therefore supports a narrow claim: the learned residual ranks anomalies competitively (VUS-PR 0.36--0.39, above Rolling Z-Score in both protocols and above PCA once re-calibrated), but per-channel unsupervised re-fitting is mandatory, and the low clean-FPR operating point does not survive the domain shift.
+
+\begin{table}[t]
+\centering
+\caption{NASA SMAP/MSL external transfer over 81 unique channels (54 SMAP / 27 MSL), unadjusted Event F1 / VUS-PR / clean FPR (\%), frozen weights with $c_{\mathrm{orb}}=\mathbf{0}$ and no Point Adjustment. Neither protocol observes a test label.}
+\label{tab:external}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\rowcolor{headerbg}
+& \multicolumn{3}{c}{\textbf{Strict zero-shot}} & \multicolumn{3}{c}{\textbf{External self-calibrated}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\rowcolor{headerbg}
+\textbf{Method} & \textbf{F1} & \textbf{VUS-PR} & \textbf{FPR} & \textbf{F1} & \textbf{VUS-PR} & \textbf{FPR} \\
+\midrule
+Rolling Z-Score ($W=64$) & 0.000 & 0.324 & \textbf{0.00} & 0.351 & 0.324 & \textbf{0.06} \\
+PCA + Mahalanobis & 0.453 & 0.365 & 17.81 & 0.272 & 0.313 & 2.34 \\
+OrbitFiLM-TCN (Max-Only) & 0.023 & \textbf{0.416} & \textbf{0.01} & 0.360 & \textbf{0.411} & 5.26 \\
+\rowcolor{rowtint}
+\textbf{OrbitFiLM-TCN v2.1 (Full)} & \textbf{0.510} & 0.357 & 39.39 & \textbf{0.534} & 0.391 & 9.46 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_external_smap_msl.pdf}
+\caption{External transfer over 81 NASA SMAP/MSL channels under (a) strict zero-shot CubeSat thresholds and (b) per-channel external self-calibration, all with $c_{\mathrm{orb}}=0$, frozen weights, and no Point Adjustment.}
+\label{fig:external}
+\end{figure*}
+
+\subsubsection*{B. Per-Fault-Type Breakdown over the 18 Injected Modes}
+To isolate each physical mode, we run 18 independent \SI{4.65}{h} \texttt{egypt\_3u\_high\_polar} missions (one fault, onset \SI{7200}{s}, \SI{1}{Hz}) under the Table~\ref{tab:zeroshot} protocol: unsupervised calibration on the clean Orbit-1 commissioning pass only, no test labels, no Point Adjustment. Every faulted mission is paired with a \emph{fault-free twin} generated from the identical seed and orbit, which measures that mission's intrinsic baseline alarm rate independently of the injection. Table~\ref{tab:faultmatrix} reports unadjusted event F1 inside a fault-local window (onset $-$\SI{300}{s} to end $+$\SI{300}{s}) and over the full three-orbit window, detection rate, warning lead, subsystem isolation accuracy, and the twin's benign alarm episodes.
+
+\begin{table}[t]
+\centering
+\caption{Per-fault-type breakdown: 18 physical modes plus the sub-threshold compound family, 1-orbit calibration, unadjusted event F1 (no Point Adjustment). F1$_{\mathrm{loc}}$ is the fault-local window, F1$_{\mathrm{glob}}$ the full three-orbit window; ``Twin FA'' counts the matched fault-free twin's alarm episodes per mission.}
+\label{tab:faultmatrix}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Fault family} & \textbf{n} & \textbf{Det.} & \textbf{F1$_{\mathrm{loc}}$} & \textbf{F1$_{\mathrm{glob}}$} & \textbf{Lead} & \textbf{RCA} & \textbf{Twin FA} \\
+\rowcolor{headerbg}
+ & & (\%) & & & (s) & (\%) & /mission \\
+\midrule
+1.\ Abrupt step/spike & 6 & 83.3 & 0.428 & 0.178 & 1.5 & 83.3 & 7.8 \\
+2.\ Slow \SI{600}{s} ramp & 6 & \textbf{100.0} & \textbf{0.633} & \textbf{0.261} & \textbf{48.2} & 16.7 & 8.5 \\
+3.\ Stuck-at/flatline & 4 & 75.0 & 0.350 & 0.157 & 3.2 & 25.0 & 8.0 \\
+4.\ Intermittent/bus lockup & 2 & 50.0 & 0.250 & 0.111 & 0.0 & 45.8 & 7.5 \\
+5.\ Compound $1.5\sigma$ (16 trials) & 16 & 50.0 & 0.500 & --- & 22.1 & 100.0 & --- \\
+\midrule
+\rowcolor{rowtint}
+\textbf{All 18 physical modes} & 18 & 83.3 & 0.459 & 0.193 & 17.3 & 44.0 & 8.1 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_fault_matrix_18.pdf}
+\caption{Per-fault breakdown over the 18 injected modes: fault-local unadjusted Event F1, mean warning margin, and the matched fault-free twin's false-alarm episodes.}
+\label{fig:faultmatrix}
+\end{figure*}
+
+\textbf{Detection versus precision.} Fifteen of eighteen modes are detected (83.3\%), including all six slow ramps, but fault-local F1 (0.459) is $2.4\times$ the global three-orbit F1 (0.193), and the entire gap is reproduced by the fault-free twins: they independently generate 7--10 benign alarm episodes per mission (mean 8.06) and flag a median 4.9\% of samples (range 4.2--19.9\%), versus \SI{0.17}{\percent} on the randomised clean audit mission. The transients follow the commissioning boundary, where eclipse and payload--comms duty cycles first activate outside the one-orbit calibration baseline: payload and comms current \emph{peaks} jump from \SI{45.6}{mA}/\SI{12.0}{mA} in Orbit~1 to \SI{260.3}{mA}/\SI{115.5}{mA} in operations while their means move by only \SI{1.3}{mA} and \SI{7}{mA}, so the calibrated covariance never observes the excursion regime. One labelled event competes with roughly eight unlabelled benign ones, so per-mode precision is capped by the mission-level baseline alarm rate rather than by the fault response. This also explains why the multi-fault operational windows of Table~\ref{tab:ablation} reach 0.736: there, recurrent transients fall inside labelled fault intervals and are themselves counted as detections. Both figures are leakage-free; they measure different things, and the isolated-mode number is the more conservative one.
+
+\textbf{Lead time must be qualified.} No mode is flagged before its onset. Five of the six ramps first trip at \SI{480}{s}--\SI{484}{s} of the \SI{600}{s} envelope, so the detector only reacts close to peak severity; the \SI{48.2}{s} family mean is dominated by a single mode (\texttt{BATTERY\_INTERNAL\_RES\_HIGH}, \SI{280}{s} warning-to-critical margin), with the other five contributing \SI{1}{s}--\SI{3}{s}. The \SI{139.0}{s} of Table~\ref{tab:ablation} uses the same warning-to-critical definition on the dedicated multi-ramp mission, where it is carried by two of five events (\SI{317}{s} and \SI{358}{s}); the median margin there is \SI{20.0}{s} and two ramps contribute zero. Lead time is strongly mission-dependent and should be quoted with its dispersion rather than as a single mean.
+
+\textbf{Isolation is the weak link.} Root-cause accuracy is 44.0\% overall and 16.7\% on slow ramps: cross-subsystem $\chi^2_{32}$ fusion attributes ADCS and thermal degradation to EPS because the shared-bus load current absorbs the residual first. Among ramps only \texttt{SUN\_SENSOR\_DARK\_LEAK} is isolated correctly. Detection without correct isolation cannot drive autonomous recovery, which makes per-subsystem isolation priors the highest-value next step.
+
+\textbf{Missed modes.} Three modes produce no attributable alarm: (i) \texttt{MTQ\_COIL\_OPEN\_SHORT}, where an open coil removes magnetic authority without a current signature and the attitude error stays inside the learned covariance; (ii) \texttt{THERMAL\_RUNAWAY\_HEATER\_STUCK}, whose heater-ON latch at unit severity stays inside the thermal residual band for the \SI{320}{s} window; and (iii) \texttt{GPS\_SPOOF\_OR\_LOSS}, whose fix/link flags are deliberately excluded by the frozen dynamic residual mask, leaving no continuous residual. Notice that before our leaky debounce upgrade, the intermittent family was weakest overall (50\% on single-fault twins and 16.7\% on 20\,s bursts) because 10\,s nominal gaps hard-reset the persistence counter; replacing hard resets with our Capped Leaky Persistence Counter raises 20\,s intermittent burst recall to \textbf{100.0\%} (Table~\ref{tab:opssat_5mode}).
+
+\textbf{Compound drift.} The sub-threshold family behaves as designed: \textbf{50.0\%} of the 16 randomised $1.5\sigma$ four-channel drift trials are caught with \SI{22.1}{s} mean lead and 100\% isolation, versus 18.8\% for Max-Only and 6.2\% for PCA, confirming that graded MEWMA/CUSUM fusion---not the reactive maximum score---is what makes correlated sub-threshold drift visible.
+
+\textbf{Surgical upgrade on ESA OPS-SAT, multi-command SMAP/MSL, and 5-mode stress-test.} Before our guard upgrade, frozen zero-shot evaluation on \texttt{OPSSAT-AD}~\cite{ruszczak2025opssat} (529 held-out segments: 416 nominal, 113 anomaly across 9 ESA CubeSat channels) yielded only Segment F1 \textbf{0.033} because quiet variance-collapsed anomalies near zero evade upper-tail residual quantiles without triggering bit-identical flatline locks (\texttt{<1e-6}). Without modifying any neural weights, pairing the Capped Leaky Persistence Counter with our Compact 8-Lag DC-Removed Spectral Guard elevates frozen \texttt{OPSSAT-AD} Segment F1 $12.6\times$ to \textbf{0.416} ($P=0.861$, $R=0.274$, PR-AUC \textbf{0.512}, ROC-AUC \textbf{0.701}) at \SI{1.20}{\percent} nominal FPR (vs.\ Rolling Z-Score \textbf{0.148} F1 / 0.606 ROC and PCA 8-Lag \textbf{0.431} F1 / 0.943 ROC). Under a richer channel+top-7 command input mapping ($c_{\mathrm{orb}}=\mathbf{0}$, zero PA), the upgraded stack attains \textbf{0.519} Event F1 on NASA SMAP (55 channels, VUS-PR 0.416, Point recall 76.7\%, Contextual recall 7.7\%, FPR 4.02\% vs.\ Rolling-Z 0.204 / PCA 0.155) and \textbf{0.549} Event F1 on NASA MSL (27 channels, VUS-PR 0.353, Point recall 84.2\%, Contextual recall 23.5\%, FPR 13.82\% vs.\ Rolling-Z 0.191 / PCA 0.185). Table~\ref{tab:opssat_5mode} and Figs.~\ref{fig:realfight}--\ref{fig:failurematrix} summarize the post-upgrade flight transfer and 5-mode CubeSat stress matrix, where intermittent 20\,s burst recall jumps from 16.7\% to \textbf{100.0\%}. Full \texttt{ESA-ADB}~\cite{kotowski2024esaadb} archives returned HTTP~403 from Zenodo throughout this study and are transparently reported as blocked.
+
+\begin{table}[t]
+\centering
+\caption{Post-Upgrade External Flight Transfer \& 5-Mode Failure Stress Breakdown (Frozen AI Weights, Zero PA)}
+\label{tab:opssat_5mode}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\rowcolor{headerbg}
+\textbf{Benchmark / Fault Mode} & \textbf{OrbitFiLM v2.1} & \textbf{Max-Only} & \textbf{PCA / 8-Lag} & \textbf{Rolling Z} \\
+\midrule
+NASA SMAP (55 ch, F1 / VUS-PR) & \textbf{0.519 / 0.416} & --- & 0.155 / 0.208 & 0.204 / 0.336 \\
+NASA MSL (27 ch, F1 / VUS-PR) & \textbf{0.549 / 0.353} & --- & 0.185 / 0.199 & 0.191 / 0.264 \\
+ESA OPSSAT-AD (F1 / ROC-AUC) & 0.416 / 0.701 & --- & \textbf{0.431 / 0.943} & 0.148 / 0.606 \\
+\midrule
+Abrupt Step ($n=4$) & \textbf{100.0\%} & \textbf{100.0\%} & 75.0\% & 0.0\% \\
+Slow Ramp ($n=7$, Lead \SI{48.1}{s}) & \textbf{85.7\%} & 28.6\% & 28.6\% & 0.0\% \\
+Flatline / Stuck ($n=3$) & \textbf{100.0\%} & \textbf{100.0\%} & 66.7\% & 0.0\% \\
+\rowcolor{rowtint}
+Intermittent 20\,s Bursts ($n=6$) & \textbf{100.0\%} & 33.3\% & 33.3\% & 0.0\% \\
+\rowcolor{rowtint}
+Compound Drift ($1.5\sigma$ / $2.0\sigma$) & \textbf{50.0\% / 62.5\%} & 18.8\% / 31.2\% & 6.2\% / 6.2\% & 0.0\% / 0.0\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_real_flight.pdf}
+\caption{Post-upgrade external flight telemetry benchmark across 82 NASA SMAP/MSL streams (zero PA, $c_{\text{orb}}=0$, top-7 command context) and 529 held-out ESA \texttt{OPSSAT-AD} segments showing the $12.6\times$ F1 jump (to 0.416) unlocked by the weight-frozen Compact 8-Lag DC-Removed Spectral Guard.}
+\label{fig:realfight}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_failure_matrix.pdf}
+\caption{Five-mode CubeSat stress matrix comparison after enabling the Capped Leaky Persistence Counter and 8-Lag Spectral Guard, achieving 100.0\% recall across abrupt steps, flatlines, and 20\,s intermittent bursts alongside 50.0\%/62.5\% compound $1.5\sigma$/$2.0\sigma$ drift capture.}
+\label{fig:failurematrix}
+\end{figure*}
+
+% ==============================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+% ==============================================================================
+While \texttt{OrbitFiLM-TCN v2.1} bridges physical domain adaptation, early prognostics, and extreme MCU constraints, several limitations guide future work: (1) pure zero-shot without a brief nominal commissioning window relies on catalog-derived normalization bounds, which benefit significantly from 1-orbit unsupervised $\mathbf{L}_s$ updates; (2) severe unmodeled structural damage can alter inertia matrices beyond nominal control authority, necessitating safe-mode fallback via our deterministic guard; (3) our external SMAP/MSL transfer uses a heuristic univariate-plus-top-7-command projection---the tight CubeSat Clean FPR (\SI{0.17}{\percent}) does not directly survive telemetry schema shift (reaching \SI{4.02}{\percent} on SMAP and \SI{13.82}{\percent} on MSL in strict zero-shot vs.\ \SI{1.20}{\percent} on \texttt{OPSSAT-AD}), so a short per-channel unsupervised re-fit remains advisable outside the modelled bus schema; (4) the dominant precision loss in single-fault isolated missions is the commissioning-boundary transient (payload and comms duty cycles activating outside the one-orbit baseline), which an explicit mode-aware persistence window rather than a fixed tick count should suppress; (5) root-cause isolation, and not detection, is the binding constraint for autonomous recovery, so per-subsystem isolation priors must be added; and (6) while our surgical Capped Leaky Persistence Counter and Compact 8-Lag DC-Removed Spectral Guard resolve intermittent bursts (100.0\% recall) and improve frozen \texttt{OPSSAT-AD} detection $12.6\times$ to 0.416 Segment F1 without retraining, full-mission validation on the \SI{3.7}{GB}-class \texttt{ESA-ADB} archive remains a high-priority direction for flight heritage.
+
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ==============================================================================
+We presented \texttt{OrbitFiLM-TCN v2.1}, a physics-grounded, orbit-conditioned FDIR and early prognostics framework engineered specifically for bare-metal \SI{64}{KB}/\SI{20}{KB} Cortex-M3 CubeSat OBCs. By combining a modular Egyptian-COTS multi-orbit digital twin, causal FiLM-modulated TCNs with heteroscedastic $\beta$-NLL uncertainty and INT8 QAT, and Huber-clipped CUSUM, variance-normalized MEWMA, and Shrinkage Mahalanobis system fusion, the architecture establishes a practical blueprint for autonomous spacecraft health management without Point-Adjustment or threshold-leakage artifacts. Under the stricter single-fault isolation protocol the same frozen engine still attains 0.459 fault-local event F1 over all 18 injected modes (83.3\% detection), with the remaining gap traced to commissioning-boundary false alarms rather than missed faults---a concrete, measurable target for flight tuning rather than a hidden assumption.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

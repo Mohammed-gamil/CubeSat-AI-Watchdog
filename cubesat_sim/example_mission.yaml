@@ -1,0 +1,63 @@
+name: My_Egyptian_2U_CubeSat
+sampling_hz: 1.0
+duration_hours: 3.2
+seed: 42
+ground_station_lat_deg: 30.0444
+ground_station_lon_deg: 31.2357
+domain_randomize: true
+
+orbit:
+  alt_km: 525.0
+  ecc: 0.0011
+  inc_deg: 97.5
+  raan_deg: 115.0
+  argp_deg: 90.0
+  mean_anom_deg: 270.0
+  epoch_iso: "2026-12-04T00:00:00"
+
+structure:
+  form_factor: "2U"
+  solar_cell_eff_25c: 0.28
+  solar_packing_factor: 0.72
+  residual_dipole_Am2: [0.003, -0.002, 0.002]
+
+bom:
+  obc_mcu: STM32F103C8T6
+  adcs_mcu: STM32F411CEU6
+  imu: MPU6050
+  magnetometer: QMC5883L
+  sun_sensor: BPW34_6FACE
+  power_sensor: INA219
+  temp_sensor: DS18B20
+  battery: NCR18650B_2S1P
+  reg_3v3: MP1584_BUCK
+  reg_5v0: LM2596_BUCK
+  reaction_wheels: RW_BLDC_2204_AS5600
+  magnetorquers: MTQ_AIRCORE_DRV8833
+  gps: NEO6M
+  comms: SX1278_LORA
+
+topology:
+  imu_bus: I2C1
+  mag_bus: I2C1
+  sun_bus: ADC1
+  power_bus: I2C2
+  temp_bus: 1WIRE
+  adcs_obc_link: UART
+  adcs_obc_drop_rate: 0.010
+  i2c_pullup_noise: 0.002
+  ground_bounce_ohm: 0.015
+
+faults:
+  - fault_type: SENSOR_FLATLINE_I2C_LOCKUP
+    start_s: 3600.0
+    duration_s: 180.0
+    severity: 1.0
+    onset: abrupt
+    target_axis_or_bus: I2C1
+  - fault_type: ADCS_MCU_FREEZE_DESYNC
+    start_s: 7200.0
+    duration_s: 150.0
+    severity: 1.0
+    onset: abrupt
+    target_axis_or_bus: UART

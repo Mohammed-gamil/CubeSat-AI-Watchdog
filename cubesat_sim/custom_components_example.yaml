@@ -1,0 +1,84 @@
+name: Custom_COTS_Plugin_Example
+sampling_hz: 1.0
+duration_hours: 0.25
+seed: 77
+environment_mode: ORBIT
+initial_tipoff_dps: 4.5
+deploy_burnwire_s: 30.0
+domain_randomize: true
+
+# Zero-code plugin section: define ANY custom sensor/MCU/payload right here!
+custom_components:
+  imu:
+    LSM6DS3_CUSTOM:
+      name: LSM6DS3_CUSTOM
+      default_bus: SPI1
+      supported_buses: [I2C1, I2C2, SPI1]
+      supply_v_V: 3.3
+      current_mA: 1.25
+      adc_bits: 16
+      gyro_fsr_dps: 250.0
+      noise_density_dps_rtHz: 0.007
+      rms_noise_dps: 0.055
+      sf_tol_frac: 0.02
+      nonlin_quad_frac: 0.001
+      zro_init_dps: 0.35
+      zro_temp_drift_dps_per_C: 0.025
+      bias_rw_dps_rtS: 0.0008
+      temp_min_C: -40.0
+      temp_max_C: 85.0
+  payload:
+    CAM_THERMAL_IR_MINI:
+      name: CAM_THERMAL_IR_MINI
+      enabled: true
+      default_bus: I2C2
+      supply_v_V: 3.3
+      idle_current_mA: 25.0
+      active_current_mA: 190.0
+      heat_fraction: 0.96
+      temp_max_C: 85.0
+
+orbit:
+  alt_km: 540.0
+  ecc: 0.0011
+  inc_deg: 97.5
+  raan_deg: 115.0
+
+structure:
+  form_factor: "2U"
+
+bom:
+  obc_mcu: STM32F407VGT6
+  adcs_mcu: STM32F411CEU6
+  imu: LSM6DS3_CUSTOM
+  magnetometer: LIS3MDL
+  sun_sensor: BPW34_6FACE
+  power_sensor: INA226
+  temp_sensor: TMP102
+  battery: NCR18650B_2S2P
+  reg_3v3: MP1584_BUCK
+  reg_5v0: LM2596_BUCK
+  reaction_wheels: RW_BLDC_2204_AS5600
+  magnetorquers: MTQ_AIRCORE_DRV8833
+  gps: NEOM8N
+  comms: SX1262_LORA
+  payload: CAM_THERMAL_IR_MINI
+  charger: SPV1040_MPPT
+  adc_interface: ADS1115_16BIT
+  heater: BATT_HEATER_2W_MOSFET
+
+topology:
+  imu_bus: SPI1
+  mag_bus: I2C1
+  sun_bus: ADC1
+  power_bus: I2C2
+  temp_bus: I2C2
+  i2c_mux: TCA9548A
+  adcs_obc_link: CAN
+
+faults:
+  - fault_type: PAYLOAD_OVERCURRENT_LATCHUP
+    start_s: 300.0
+    duration_s: 120.0
+    severity: 1.0
+    onset: abrupt

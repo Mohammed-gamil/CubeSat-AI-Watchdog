@@ -1,0 +1,31 @@
+{
+  "port": "COM6",
+  "baud": 115200,
+  "frames_streamed": 600,
+  "wall_time_s": 25.40710880000006,
+  "info_line": "INFO,SUB=4,CH=32,CTX=10,STATE_B=14648,BOOT_AVG_CYC=1456337,BOOT_AVG_US=20226",
+  "state_match_pct": 99.83333333333333,
+  "stm_nom_ticks": 181,
+  "stm_warn_ticks": 399,
+  "stm_crit_ticks": 20,
+  "ref_nom_ticks": 182,
+  "ref_warn_ticks": 398,
+  "ref_crit_ticks": 20,
+  "max_abs_diff_score_max": 0.4937558174133301,
+  "median_abs_diff_score_max": 0.038617849349975586,
+  "max_abs_diff_sys_prog": 0.04426686465740204,
+  "cycles_steady_min": 1635851,
+  "cycles_steady_avg": 1720709,
+  "cycles_steady_max": 1739520,
+  "latency_min_ms": 22.720152777777777,
+  "latency_avg_ms": 23.89874825,
+  "latency_max_ms": 24.16,
+  "cpu_budget_1hz_pct": 2.3898748249999997,
+  "elf_size": {
+    "text": 23016,
+    "data": 12,
+    "bss": 16708,
+    "flash_kb": 22.48828125,
+    "sram_kb": 16.328125
+  }
+}

@@ -1,0 +1,42 @@
+# Large / regenerable datasets & external downloads
+fdir_ai/data/
+fdir_ai/fdir_ai/
+cubesat_space_realistic_64ch_fs1.0.npz
+full_esa_test_set.npz
+hil_test_stream.npz
+*.zip
+
+# Build & IDE artifacts
+build_arm/
+Debug/
+.settings/
+v2.1_frozen/
+__pycache__/
+*.py[cod]
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+
+# LaTeX build intermediates & arXiv staging dir (paper/main.pdf & arxiv_submission.tar.gz stay tracked)
+paper/arxiv_bundle/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.blg
+paper/*.bbl
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/figs/*.png
+
+# Local scratch dumps
+_b.txt
+_main.txt
+_p1.txt
+_p2.txt
+_p3.txt
+C_users_*.txt
+gdbcmds.txt

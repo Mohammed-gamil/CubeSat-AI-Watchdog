@@ -1,0 +1,157 @@
+{
+  "note_weights": "Frozen fdir_ai/checkpoints/orbit_film_tcn_v2.pt (INT8 QAT, zero retraining, c_orb=0 on external datasets)",
+  "note_esa_adb": "Full ESA-Mission1..3.zip archives on Zenodo 12528696 are 3.73-4.10 GB monolithic zips without HTTP Range support (requiring 64 GB RAM / 512 GB disk per official README); real ESA satellite telemetry is evaluated on ESA OPS-SAT 3U CubeSat (OPSSAT-AD, Zenodo 12588359) alongside ESA-ADB unadjusted event-wise + anomaly-class evaluation.",
+  "nasa_smap_msl": {
+    "SMAP": {
+      "n_channels": 55,
+      "OrbitFiLM-TCN v2.1 (c_orb=0)": {
+        "event_f1": 0.5191919191919192,
+        "event_precision": 0.509090909090909,
+        "event_recall": 0.5454545454545454,
+        "vus_pr": 0.4159758186988739,
+        "clean_fpr_pct": 4.0205694541372505,
+        "point_recall_pct": 76.74418604651163,
+        "contextual_recall_pct": 7.6923076923076925,
+        "n_point_spans": 43,
+        "n_contextual_spans": 26
+      },
+      "Rolling Z-Score (W=64)": {
+        "event_f1": 0.2037433155080214,
+        "event_precision": 0.21363636363636362,
+        "event_recall": 0.2,
+        "vus_pr": 0.3356705666480614,
+        "clean_fpr_pct": 0.00023448308204563042,
+        "point_recall_pct": 25.581395348837212,
+        "contextual_recall_pct": 7.6923076923076925,
+        "n_point_spans": 43,
+        "n_contextual_spans": 26
+      },
+      "PCA + Mahalanobis": {
+        "event_f1": 0.15454545454545454,
+        "event_precision": 0.16363636363636364,
+        "event_recall": 0.1515151515151515,
+        "vus_pr": 0.2079696898677636,
+        "clean_fpr_pct": 3.8122278281132145,
+        "point_recall_pct": 20.930232558139537,
+        "contextual_recall_pct": 0.0,
+        "n_point_spans": 43,
+        "n_contextual_spans": 26
+      }
+    },
+    "MSL": {
+      "n_channels": 27,
+      "OrbitFiLM-TCN v2.1 (c_orb=0)": {
+        "event_f1": 0.5494708994708994,
+        "event_precision": 0.5345679012345679,
+        "event_recall": 0.5925925925925926,
+        "vus_pr": 0.3526664010795307,
+        "clean_fpr_pct": 13.817493362306443,
+        "point_recall_pct": 84.21052631578947,
+        "contextual_recall_pct": 23.52941176470588,
+        "n_point_spans": 19,
+        "n_contextual_spans": 17
+      },
+      "Rolling Z-Score (W=64)": {
+        "event_f1": 0.19088319088319086,
+        "event_precision": 0.18855218855218855,
+        "event_recall": 0.2037037037037037,
+        "vus_pr": 0.2636067859008674,
+        "clean_fpr_pct": 0.021333304825391756,
+        "point_recall_pct": 36.84210526315789,
+        "contextual_recall_pct": 0.0,
+        "n_point_spans": 19,
+        "n_contextual_spans": 17
+      },
+      "PCA + Mahalanobis": {
+        "event_f1": 0.18518518518518517,
+        "event_precision": 0.18518518518518517,
+        "event_recall": 0.18518518518518517,
+        "vus_pr": 0.19929567919857796,
+        "clean_fpr_pct": 8.185464815887494,
+        "point_recall_pct": 31.57894736842105,
+        "contextual_recall_pct": 5.88235294117647,
+        "n_point_spans": 19,
+        "n_contextual_spans": 17
+      }
+    }
+  },
+  "esa_opssat": {
+    "n_test_segments": 529,
+    "n_nominal_test": 416,
+    "n_anomaly_test": 113,
+    "OrbitFiLM-TCN v2.1 (c_orb=0)": {
+      "segment_f1": 0.4161073825503355,
+      "precision": 0.8611111111111112,
+      "recall": 0.2743362831858407,
+      "pr_auc": 0.5116285896196088,
+      "roc_auc": 0.7006041524846834,
+      "nominal_fpr_pct": 1.2019230769230769
+    },
+    "Rolling Z-Score (W=64)": {
+      "segment_f1": 0.1475409836065574,
+      "precision": 1.0,
+      "recall": 0.07964601769911504,
+      "pr_auc": 0.3803161472394464,
+      "roc_auc": 0.6064712389380531,
+      "nominal_fpr_pct": 0.0
+    },
+    "PCA (8-Lag)": {
+      "segment_f1": 0.4305555555555555,
+      "precision": 1.0,
+      "recall": 0.2743362831858407,
+      "pr_auc": 0.8768006764569417,
+      "roc_auc": 0.9430522464261402,
+      "nominal_fpr_pct": 0.0
+    }
+  },
+  "failure_mode_matrix": {
+    "OrbitFiLM-TCN v2.1 (Full)": {
+      "abrupt_step_recall_pct": 100.0,
+      "abrupt_n": 4,
+      "slow_ramp_recall_pct": 85.71428571428571,
+      "slow_ramp_lead_s": 48.142857142857146,
+      "ramp_n": 7,
+      "flatline_recall_pct": 100.0,
+      "flatline_n": 3,
+      "intermittent_20s_recall_pct": 100.0,
+      "compound_1p5sigma_pct": 50.0,
+      "compound_2p0sigma_pct": 62.5
+    },
+    "OrbitFiLM-TCN (Max-Only)": {
+      "abrupt_step_recall_pct": 100.0,
+      "abrupt_n": 4,
+      "slow_ramp_recall_pct": 28.57142857142857,
+      "slow_ramp_lead_s": 0.42857142857142855,
+      "ramp_n": 7,
+      "flatline_recall_pct": 100.0,
+      "flatline_n": 3,
+      "intermittent_20s_recall_pct": 33.33333333333333,
+      "compound_1p5sigma_pct": 18.75,
+      "compound_2p0sigma_pct": 31.25
+    },
+    "PCA + Mahalanobis": {
+      "abrupt_step_recall_pct": 75.0,
+      "abrupt_n": 4,
+      "slow_ramp_recall_pct": 28.57142857142857,
+      "slow_ramp_lead_s": 0.0,
+      "ramp_n": 7,
+      "flatline_recall_pct": 66.66666666666666,
+      "flatline_n": 3,
+      "intermittent_20s_recall_pct": 33.33333333333333,
+      "compound_1p5sigma_pct": 6.25,
+      "compound_2p0sigma_pct": 6.25
+    },
+    "Rolling Z-Score (W=64)": {
+      "abrupt_step_recall_pct": 0.0,
+      "abrupt_n": 4,
+      "slow_ramp_recall_pct": 0.0,
+      "slow_ramp_lead_s": 0.0,
+      "ramp_n": 7,
+      "flatline_recall_pct": 0.0,
+      "flatline_n": 3,
+      "intermittent_20s_recall_pct": 0.0,
+      "compound_1p5sigma_pct": 0.0,
+      "compound_2p0sigma_pct": 0.0
+    }
+  }
+}
