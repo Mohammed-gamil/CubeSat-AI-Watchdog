@@ -5,6 +5,8 @@
 [![Hugging Face Bundle](https://img.shields.io/badge/HuggingFace-Model_Bundle-D97706)](hf_release/README.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-475569)](LICENSE)
 
+> **Guides:** [How to Use (`USAGE.md`)](USAGE.md) | [Contributing & Adding Hardware (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+
 **OrbitFiLM-TCN v2.1** is an orbit-conditioned, zero-shot and few-shot Fault Detection, Isolation, and Recovery (FDIR) and Prognostics and Health Management (PHM) framework built specifically for ultra-constrained, FPU-less spacecraft flight computers (**STM32F103C8T6**, ARM Cortex-M3 @ 72 MHz, 64 KB Flash / 20 KB SRAM).
 
 ---
