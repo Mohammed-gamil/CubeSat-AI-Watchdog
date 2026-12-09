@@ -50,3 +50,32 @@ ckpt_path = hf_hub_download(
 )
 ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
 ```
+
+---
+
+## 6. 1-Orbit Unsupervised Calibration (No Neural Retraining)
+When deploying onto a new CubeSat bus, inclination, or `FLATSAT_CAIRO` bench without retraining neural weights:
+1. **Collect 1 clean commissioning orbit** (~90 min = `5,400` samples @ `1 Hz` with nominal mode transitions and zero fault labels).
+2. **Update statistical calibration only** (frozen `Median/MAD` channel scales `m_s, \varsigma_s`, Ledoit-Wolf Shrinkage Mahalanobis `L_s`, residual quantiles, and the 8-lag DC-removed Spectral Guard subspace) using `fdir_ai/prognostics.py` (`calibrate_from_clean_mission` / `OrbitPrognosticsEngine` calibration flow used in `fdir_ai/eval_benchmark.py`).
+3. **Re-export C99 constants** to `Core/Inc/fdir_weights.h` and verify on hardware:
+   ```bash
+   python -u -m fdir_ai.eval_benchmark
+   python -u -m fdir_ai.export_stm32
+   ```
+This preserves `orbit_film_tcn_v2.pt` weights intact while cutting clean-orbit FPR (e.g., from `0.38%` pure zero-shot down to `0.17%`).
+
+---
+
+## 7. General Fine-Tuning & Retraining (`OrbitFiLM-TCN v2.1`)
+If your spacecraft uses a fundamentally different telemetry schema or sampling regime and you want to retrain or fine-tune the backbone:
+1. **Prepare or regenerate training missions** (12+ clean multi-orbit missions by default, or add your custom YAML/NPZ telemetry in `fdir_ai/dataset.py`).
+2. **Run QAT training** (includes Context Dropout, denoising input perturbations, $\beta$-NLL uncertainty, and INT8 fake quantization in the final 25% of epochs):
+   ```bash
+   python -u -m fdir_ai.train_backbone --epochs 24 --batch-size 512 --lr 2e-3 --n-train 12 --duration-h 3.0
+   ```
+   *(Pass `--force-regen` to rebuild cached `.npz` training splits after modifying `cubesat_sim` or YAML components.)*
+3. **Verify & Export to STM32:**
+   ```bash
+   python -u -m fdir_ai.eval_benchmark
+   python -u -m fdir_ai.export_stm32
+   ```
