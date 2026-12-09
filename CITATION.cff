@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use OrbitFiLM-TCN v2.1, cubesat_sim, or the STM32F103 FDIR firmware in your work, please attribute the original owner as follows."
+title: "OrbitFiLM-TCN v2.1: Orbit-Conditioned Zero-Shot Onboard FDIR and Early Prognostics for Resource-Constrained CubeSat Flight Computers"
+authors:
+  - family-names: "Gamil"
+    given-names: "Mohammed"
+    alias: "Mohammed-gamil"
+repository-code: "https://github.com/Mohammed-gamil/CubeSat-AI-Watchdog"
+url: "https://github.com/Mohammed-gamil/CubeSat-AI-Watchdog"
+license: "Apache-2.0"
+version: "2.1.0"
+date-released: "2026-12-09"
+keywords:
+  - cubesat
+  - aerospace
+  - fdir
+  - prognostics
+  - tinyml
+  - stm32
+  - temporal-convolutional-network
+  - anomaly-detection

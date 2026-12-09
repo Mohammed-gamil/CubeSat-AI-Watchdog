@@ -1,6 +1,6 @@
 ---
 language: en
-license: mit
+license: apache-2.0
 tags:
 - cubesat
 - aerospace
@@ -52,3 +52,6 @@ python hf_release/upload_to_hf.py
 ```
 
 Source code & LaTeX paper: https://github.com/Mohammed-gamil/CubeSat-AI-Watchdog
+
+## License & Mandatory Attribution
+Licensed under **Apache License 2.0** (`LICENSE`) with mandatory `NOTICE` attribution: **Copyright 2026 Mohammed-gamil**. Any redistribution or derivative work must preserve this attribution notice.

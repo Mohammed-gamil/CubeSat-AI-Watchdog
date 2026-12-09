@@ -1,0 +1,15 @@
+CubeSat-AI-Watchdog (OrbitFiLM-TCN v2.1)
+Copyright 2026 Mohammed-gamil
+
+Original Owner / Author: Mohammed-gamil
+Official Repository: https://github.com/Mohammed-gamil/CubeSat-AI-Watchdog
+
+This software, firmware (STM32F103C8T6 C99 FDIR Engine), pretrained
+checkpoints (orbit_film_tcn_v2.pt), and associated physics simulator
+(cubesat_sim) were created and owned by Mohammed-gamil.
+
+Pursuant to Section 4(c) and Section 4(d) of the Apache License, Version 2.0,
+every redistribution, binary release, derivative work, or deployed system
+using any portion of this Work MUST retain a readable copy of this NOTICE
+file attributing Mohammed-gamil as the original owner and author, in the
+NOTICE file, documentation, or about/attribution display of the derived work.

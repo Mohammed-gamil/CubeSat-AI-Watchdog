@@ -3,7 +3,7 @@
 [![Paper](https://img.shields.io/badge/Paper-PDF-1B365D)](paper/main.pdf)
 [![arXiv Bundle](https://img.shields.io/badge/arXiv-Submission_Tarball-0D9488)](paper/arxiv_submission.tar.gz)
 [![Hugging Face Bundle](https://img.shields.io/badge/HuggingFace-Model_Bundle-D97706)](hf_release/README.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-475569)](LICENSE)
 
 **OrbitFiLM-TCN v2.1** is an orbit-conditioned, zero-shot and few-shot Fault Detection, Isolation, and Recovery (FDIR) and Prognostics and Health Management (PHM) framework built specifically for ultra-constrained, FPU-less spacecraft flight computers (**STM32F103C8T6**, ARM Cortex-M3 @ 72 MHz, 64 KB Flash / 20 KB SRAM).
 
@@ -70,3 +70,11 @@ python -u -m fdir_ai.stm32_hil_v2 --port COM6 --baud 115200 --pub-fig paper/figs
   huggingface-cli login   # or export HF_TOKEN=...
   python hf_release/upload_to_hf.py
   ```
+
+---
+
+## License & Mandatory Attribution
+
+This repository is licensed under the **Apache License, Version 2.0** ([`LICENSE`](LICENSE)) with a mandatory [`NOTICE`](NOTICE) file and [`CITATION.cff`](CITATION.cff):
+- **Owner / Author:** **Mohammed-gamil** (`https://github.com/Mohammed-gamil/CubeSat-AI-Watchdog`)
+- Any redistribution, fork, binary release, or derivative work using this code, firmware, or pretrained checkpoints **must retain** the [`NOTICE`](NOTICE) attribution identifying **Mohammed-gamil** as the original owner under Apache-2.0 Section 4(c)–(d).
